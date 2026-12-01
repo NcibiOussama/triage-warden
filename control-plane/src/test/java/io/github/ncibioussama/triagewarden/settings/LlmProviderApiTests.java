@@ -24,7 +24,8 @@ import org.springframework.context.annotation.Primary;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class LlmProviderApiTests {
 
-	private static final String KEY = "gsk_test_key_that_is_secret_9f3a";
+	/** A made-up key, not a real secret. The comment tells the secret scanner so. */
+	private static final String KEY = "gsk_test_key_that_is_secret_9f3a"; // gitleaks:allow
 
 	@TestConfiguration
 	static class NoNetwork {

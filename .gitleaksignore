@@ -1,0 +1,8 @@
+# Findings that Gitleaks should ignore, one fingerprint per line:
+#   commit:file:rule:line
+# Add a line here only for a value that is certainly not a real secret, and
+# say why. A real secret must be revoked, not ignored.
+
+# A made-up API key in a test of the settings module. The test proves that a
+# key is stored encrypted and never returned by the API.
+34927eeba504160e0a016c650c165632a51096f3:control-plane/src/test/java/io/github/ncibioussama/triagewarden/settings/LlmProviderApiTests.java:generic-api-key:27
