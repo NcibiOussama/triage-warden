@@ -7,8 +7,23 @@ that checks permissions and keeps an audit record.
 
 ## Status
 
-Step 0: the repository and its security pipeline. There is no application
-code yet.
+Step 1: the skeleton. The three applications exist, start together, and talk
+to each other. There is no AI yet.
+
+## Run it
+
+You need Docker.
+
+```bash
+docker compose up --build --wait
+```
+
+Then open http://localhost:4200. The page shows whether the console, the
+control plane and the agent runtime are up. Stop everything with
+`docker compose down`.
+
+Each application folder has its own notes: [console](console),
+[control-plane](control-plane), [agent-runtime](agent-runtime/README.md).
 
 ## Architecture
 
@@ -32,11 +47,14 @@ Every pull request and every push to `main` runs
 |---|---|---|
 | `secrets` | Gitleaks | Passwords and keys in the Git history |
 | `sast` | Semgrep | Vulnerabilities in our own code |
-| `dependencies` | Trivy | Libraries with known CVEs, bad configuration files |
+| `dependencies` | Trivy | Libraries with known CVEs, bad configuration files. It also produces the SBOM, the list of all components (CycloneDX) |
 | `dockerfiles` | Hadolint | Bad Dockerfile practices |
-| `sbom` | Trivy (CycloneDX) | Produces the list of all components |
 
 The pipeline also runs every Monday, because new CVEs appear in old code.
+
+A second workflow, [.github/workflows/build.yml](.github/workflows/build.yml),
+runs the tests of the three applications, builds their Docker images, and
+scans the images with Trivy.
 
 The GitHub settings that complete the pipeline are listed in
 [docs/repository-settings.md](docs/repository-settings.md).

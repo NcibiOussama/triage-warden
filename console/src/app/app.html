@@ -1,0 +1,22 @@
+<main>
+  <header>
+    <h1>Triage Warden</h1>
+    <p>Platform status</p>
+  </header>
+
+  <ul class="rows" aria-live="polite">
+    @for (row of rows(); track row.name) {
+      <li>
+        <div>
+          <span class="name">{{ row.name }}</span>
+          <span class="detail">{{ row.detail }}</span>
+        </div>
+        <span class="badge" [class]="row.health">{{ labels[row.health] }}</span>
+      </li>
+    }
+  </ul>
+
+  <button type="button" (click)="refresh()" [disabled]="load().state === 'loading'">
+    Check again
+  </button>
+</main>

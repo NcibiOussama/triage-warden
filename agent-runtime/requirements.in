@@ -1,0 +1,4 @@
+# Direct dependencies of the application.
+# After a change, rebuild requirements.txt (see README.md).
+fastapi==0.165.0
+uvicorn==0.55.0
