@@ -8,15 +8,16 @@
 :root {
   color-scheme: light dark;
 
-  /* Brand: indigo, with an indigo-to-cyan gradient for the logo and accents.
-     Indigo is free of meaning here: red, orange, yellow, blue and green are
-     reserved for severity and status. */
-  --tw-brand: #4f46e5;
-  --tw-brand-hover: #4338ca;
-  --tw-on-brand: #ffffff;
-  --tw-brand-text: light-dark(#4338ca, #a5b4fc);
-  --tw-brand-soft: light-dark(#eef2ff, #1e2452);
-  --tw-gradient: linear-gradient(135deg, #6366f1 0%, #22d3ee 100%);
+  /* Brand: dark ink, and one amber accent. No gradient.
+     Ink is the colour of the main button and of the selected item.
+     Amber is decoration only (the logo beam, the top line, the selected
+     marker): it is never used for text, because its contrast is too low. */
+  --tw-brand: light-dark(#0b1220, #f1f5f9);
+  --tw-brand-hover: light-dark(#1e293b, #cbd5e1);
+  --tw-on-brand: light-dark(#ffffff, #0b1220);
+  --tw-brand-text: light-dark(#0b1220, #f1f5f9);
+  --tw-brand-soft: light-dark(#e2e8f0, #24314d);
+  --tw-accent: #f59e0b;
 
   /* Neutrals */
   --tw-bg: light-dark(#f8fafc, #0b1120);
@@ -67,7 +68,7 @@
   --tw-radius-lg: 0.75rem;
   --tw-shadow: 0 1px 2px light-dark(rgb(15 23 42 / 0.06), rgb(0 0 0 / 0.4));
 
-  --tw-focus-ring: 0 0 0 2px var(--tw-bg), 0 0 0 4px light-dark(#4f46e5, #a5b4fc);
+  --tw-focus-ring: 0 0 0 2px var(--tw-bg), 0 0 0 4px light-dark(#0b1220, #f1f5f9);
   --tw-transition: 150ms ease-out;
 }
 

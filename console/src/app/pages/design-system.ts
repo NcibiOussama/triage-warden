@@ -29,12 +29,12 @@ import { Logo } from '../logo';
           <app-logo [size]="24" />
           <app-logo [size]="16" />
         </div>
-        <div class="gradient" role="img" aria-label="Brand gradient, indigo to cyan"></div>
         <p class="tw-muted">
-          The shield is the warden: it guards every action of the agent. The two chevrons are a
-          guard's rank stripes, and they narrow like a funnel: many findings go in, few real ones
-          come out. The gradient is used for the logo and the line at the top of the screen,
-          nowhere else.
+          The mark is called Lintel. It joins the letters T and W: the middle peak of the W rises
+          to become the stem of the T, under an amber beam. It looks like a gate, the warden's
+          gate that every action of the agent must pass. Ink is the brand colour. Amber is only
+          decoration: the beam, the line at the top of the screen and the marker of the selected
+          page.
         </p>
       </div>
     </section>
@@ -158,12 +158,6 @@ import { Logo } from '../logo';
       gap: var(--tw-space-4);
     }
 
-    .gradient {
-      height: 3rem;
-      border-radius: var(--tw-radius-md);
-      background: var(--tw-gradient);
-    }
-
     .swatches {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
@@ -190,8 +184,9 @@ import { Logo } from '../logo';
 })
 export class DesignSystemPage {
   protected readonly swatches = [
-    { name: 'Brand', token: '--tw-brand' },
+    { name: 'Brand (ink)', token: '--tw-brand' },
     { name: 'Brand soft', token: '--tw-brand-soft' },
+    { name: 'Accent (amber)', token: '--tw-accent' },
     { name: 'Background', token: '--tw-bg' },
     { name: 'Surface', token: '--tw-surface' },
     { name: 'Surface 2', token: '--tw-surface-2' },

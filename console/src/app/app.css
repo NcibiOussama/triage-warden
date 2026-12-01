@@ -19,13 +19,13 @@
   min-height: 100dvh;
 }
 
-/* The brand gradient appears once on every screen: a thin line at the top. */
+/* The amber beam of the logo, repeated as a thin line at the top of the screen. */
 .shell::before {
   content: '';
   position: fixed;
   inset: 0 0 auto 0;
   height: 3px;
-  background: var(--tw-gradient);
+  background: var(--tw-accent);
   z-index: 5;
 }
 
@@ -44,7 +44,6 @@
   gap: var(--tw-space-3);
   padding: 0 var(--tw-space-2);
   color: var(--tw-text);
-  font-size: 1.0625rem;
   text-decoration: none;
 }
 
@@ -74,9 +73,18 @@ nav a:hover {
   color: var(--tw-text);
 }
 
+/* The selected page: stronger text, a soft background and an amber marker. */
 nav a.active {
   background: var(--tw-brand-soft);
+  box-shadow: inset 3px 0 0 var(--tw-accent);
   color: var(--tw-brand-text);
+  font-weight: 600;
+}
+
+nav a.active:focus-visible {
+  box-shadow:
+    inset 3px 0 0 var(--tw-accent),
+    var(--tw-focus-ring);
 }
 
 .theme {

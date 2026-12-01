@@ -4,15 +4,16 @@
  */
 
 /* ---------- Wordmark: <span class="tw-wordmark"><span>Triage</span> Warden</span> ---------- */
-/* Two weights: "Triage" light and quiet, "Warden" strong. */
+/* Spaced capitals in two weights: "TRIAGE" regular, "WARDEN" strong. */
 .tw-wordmark {
+  font-size: 0.8125em;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .tw-wordmark > span {
-  color: var(--tw-text-muted);
   font-weight: 400;
 }
 
