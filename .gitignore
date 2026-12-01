@@ -10,6 +10,8 @@
 # Scanner reports produced by the pipeline
 *.sarif
 sbom.cdx.json
+# ...but the sample reports used by the tests are part of the project.
+!control-plane/src/test/resources/sarif/*.sarif
 
 # Java / Maven
 target/
