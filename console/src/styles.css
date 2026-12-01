@@ -1,28 +1,12 @@
-:root {
-  color-scheme: light dark;
-  --text: #1a1d21;
-  --muted: #5c6670;
-  --border: #d5dae0;
-  --background: #ffffff;
-  --up: #116b3a;
-  --down: #b3261e;
-}
+/* Fonts are served from our own server: the Content-Security-Policy forbids
+   loading anything from another site. Only the Latin subset and the weights
+   we use are included. */
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@import '@fontsource/jetbrains-mono/latin-500.css';
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #e6e9ec;
-    --muted: #9aa4ae;
-    --border: #353c44;
-    --background: #14171a;
-    --up: #5fd08f;
-    --down: #ff8a80;
-  }
-}
-
-body {
-  margin: 0;
-  background: var(--background);
-  color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
-}
+@import './styles/tokens.css';
+@import './styles/base.css';
+@import './styles/components.css';

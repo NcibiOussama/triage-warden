@@ -1,89 +1,29 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-interface PlatformStatus {
-  controlPlane: string;
-  agentRuntime: { reachable: boolean; version: string | null };
-}
+import { Logo } from './logo';
+import { Theme, ThemeService } from './theme';
 
-type Load =
-  | { state: 'loading' }
-  | { state: 'loaded'; status: PlatformStatus }
-  | { state: 'failed' };
-
-type Health = 'up' | 'down' | 'checking' | 'unknown';
-
-interface Row {
-  name: string;
-  detail: string;
-  health: Health;
-}
-
-const LABELS: Record<Health, string> = {
-  up: 'Up',
-  down: 'Down',
-  checking: 'Checking',
-  unknown: 'Unknown',
+const THEME_LABELS: Record<Theme, string> = {
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
 };
 
+/** The frame around every page: brand, navigation and theme switch. */
 @Component({
-  imports: [],
+  imports: [Logo, RouterLink, RouterLinkActive, RouterOutlet],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
 export class App {
-  private readonly http = inject(HttpClient);
+  protected readonly themes = inject(ThemeService);
+  protected readonly themeLabels = THEME_LABELS;
 
-  protected readonly labels = LABELS;
-  protected readonly load = signal<Load>({ state: 'loading' });
-
-  protected readonly rows = computed<Row[]>(() => {
-    const load = this.load();
-    return [
-      { name: 'Console', detail: 'Angular', health: 'up' },
-      { name: 'Control plane', detail: 'Spring Boot', health: controlPlaneHealth(load) },
-      agentRuntimeRow(load),
-    ];
-  });
-
-  constructor() {
-    this.refresh();
-  }
-
-  protected refresh(): void {
-    this.load.set({ state: 'loading' });
-    this.http.get<PlatformStatus>('/api/status').subscribe({
-      next: (status) => this.load.set({ state: 'loaded', status }),
-      error: () => this.load.set({ state: 'failed' }),
-    });
-  }
-}
-
-function controlPlaneHealth(load: Load): Health {
-  switch (load.state) {
-    case 'loading':
-      return 'checking';
-    case 'loaded':
-      return 'up';
-    case 'failed':
-      return 'down';
-  }
-}
-
-function agentRuntimeRow(load: Load): Row {
-  const name = 'Agent runtime';
-  switch (load.state) {
-    case 'loading':
-      return { name, detail: 'Python', health: 'checking' };
-    case 'failed':
-      // Only the control plane can reach the agent runtime, so we cannot know.
-      return { name, detail: 'Python', health: 'unknown' };
-    case 'loaded': {
-      const { reachable, version } = load.status.agentRuntime;
-      return reachable
-        ? { name, detail: `Python, version ${version}`, health: 'up' }
-        : { name, detail: 'Python', health: 'down' };
-    }
-  }
+  protected readonly links = [
+    { path: '/', label: 'Status', exact: true },
+    { path: '/how-it-works', label: 'How it works', exact: false },
+    { path: '/design-system', label: 'Design system', exact: false },
+  ];
 }
