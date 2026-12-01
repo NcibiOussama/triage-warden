@@ -1,54 +1,50 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
 import { App } from './app';
 
-describe('App', () => {
+describe('App shell', () => {
   let fixture: ComponentFixture<App>;
-  let http: HttpTestingController;
+  let element: HTMLElement;
 
   beforeEach(async () => {
+    localStorage.clear();
+    delete document.documentElement.dataset['theme'];
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(App);
-    http = TestBed.inject(HttpTestingController);
-  });
-
-  afterEach(() => http.verify());
-
-  async function badges(): Promise<string[]> {
+    element = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
-    return Array.from(element.querySelectorAll('.badge')).map((b) => b.textContent!.trim());
-  }
-
-  it('shows "Checking" while the status loads', async () => {
-    expect(await badges()).toEqual(['Up', 'Checking', 'Checking']);
-    http.expectOne('/api/status');
   });
 
-  it('shows everything up, with the agent runtime version', async () => {
-    http
-      .expectOne('/api/status')
-      .flush({ controlPlane: 'up', agentRuntime: { reachable: true, version: '0.1.0' } });
-
-    expect(await badges()).toEqual(['Up', 'Up', 'Up']);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('version 0.1.0');
+  it('shows the brand and the navigation', () => {
+    expect(element.querySelector('.brand')?.textContent).toContain('Triage Warden');
+    const links = Array.from(element.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
+    expect(links).toEqual(['Status', 'How it works', 'Design system']);
   });
 
-  it('shows the agent runtime down when the control plane cannot reach it', async () => {
-    http
-      .expectOne('/api/status')
-      .flush({ controlPlane: 'up', agentRuntime: { reachable: false, version: null } });
-
-    expect(await badges()).toEqual(['Up', 'Up', 'Down']);
+  it('follows the system theme by default', () => {
+    expect(document.documentElement.dataset['theme']).toBeUndefined();
+    expect(element.querySelector('.theme')?.textContent).toContain('System');
   });
 
-  it('shows the control plane down and the agent runtime unknown on an error', async () => {
-    http.expectOne('/api/status').flush('', { status: 502, statusText: 'Bad Gateway' });
+  it('switches the theme, applies it to the page and remembers it', async () => {
+    const button = element.querySelector<HTMLButtonElement>('.theme')!;
 
-    expect(await badges()).toEqual(['Up', 'Down', 'Unknown']);
+    button.click();
+    await fixture.whenStable();
+
+    expect(document.documentElement.dataset['theme']).toBe('light');
+    expect(localStorage.getItem('tw-theme')).toBe('light');
+    expect(button.textContent).toContain('Light');
+
+    button.click();
+    await fixture.whenStable();
+
+    expect(document.documentElement.dataset['theme']).toBe('dark');
   });
 });

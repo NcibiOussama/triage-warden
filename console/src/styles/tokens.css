@@ -1,0 +1,81 @@
+/*
+ * Design tokens: every colour, size and font of the console is defined here.
+ * Components use these variables and never a raw colour.
+ *
+ * light-dark(a, b) picks "a" in the light theme and "b" in the dark theme.
+ * The theme follows the system unless <html data-theme="light|dark"> is set.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Brand: dark ink, and one amber accent. No gradient.
+     Ink is the colour of the main button and of the selected item.
+     Amber is decoration only (the logo beam, the top line, the selected
+     marker): it is never used for text, because its contrast is too low. */
+  --tw-brand: light-dark(#0b1220, #f1f5f9);
+  --tw-brand-hover: light-dark(#1e293b, #cbd5e1);
+  --tw-on-brand: light-dark(#ffffff, #0b1220);
+  --tw-brand-text: light-dark(#0b1220, #f1f5f9);
+  --tw-brand-soft: light-dark(#e2e8f0, #24314d);
+  --tw-accent: #f59e0b;
+
+  /* Neutrals */
+  --tw-bg: light-dark(#f8fafc, #0b1120);
+  --tw-surface: light-dark(#ffffff, #111a2e);
+  --tw-surface-2: light-dark(#f1f5f9, #18233b);
+  --tw-border: light-dark(#e2e8f0, #24314d);
+  --tw-border-strong: light-dark(#cbd5e1, #3a4a6b);
+  --tw-text: light-dark(#0f172a, #e8edf5);
+  --tw-text-muted: light-dark(#475569, #9aa8bf);
+
+  /* Severity of a finding: text colour and its soft background */
+  --tw-critical: light-dark(#b42318, #fda29b);
+  --tw-critical-soft: light-dark(#fee4e2, #3b1512);
+  --tw-high: light-dark(#b93815, #fdba74);
+  --tw-high-soft: light-dark(#ffead5, #3a2109);
+  --tw-medium: light-dark(#854d0e, #fde047);
+  --tw-medium-soft: light-dark(#fef9c3, #33290a);
+  --tw-low: light-dark(#1d4ed8, #93c5fd);
+  --tw-low-soft: light-dark(#dbeafe, #14274d);
+
+  /* Status */
+  --tw-success: light-dark(#067647, #6ce9a6);
+  --tw-success-soft: light-dark(#d1fadf, #0d2f22);
+  --tw-danger: var(--tw-critical);
+  --tw-danger-soft: var(--tw-critical-soft);
+  --tw-danger-solid: #b42318;
+
+  /* Type */
+  --tw-font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --tw-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --tw-text-xs: 0.75rem;
+  --tw-text-sm: 0.875rem;
+  --tw-text-md: 1rem;
+  --tw-text-lg: 1.25rem;
+  --tw-text-xl: 1.5rem;
+
+  /* Space: a 4px scale */
+  --tw-space-1: 0.25rem;
+  --tw-space-2: 0.5rem;
+  --tw-space-3: 0.75rem;
+  --tw-space-4: 1rem;
+  --tw-space-6: 1.5rem;
+  --tw-space-8: 2rem;
+
+  /* Shape */
+  --tw-radius-sm: 0.375rem;
+  --tw-radius-md: 0.5rem;
+  --tw-radius-lg: 0.75rem;
+  --tw-shadow: 0 1px 2px light-dark(rgb(15 23 42 / 0.06), rgb(0 0 0 / 0.4));
+
+  --tw-focus-ring: 0 0 0 2px var(--tw-bg), 0 0 0 4px light-dark(#0b1220, #f1f5f9);
+  --tw-transition: 150ms ease-out;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

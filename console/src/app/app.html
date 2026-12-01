@@ -1,22 +1,31 @@
-<main>
-  <header>
-    <h1>Triage Warden</h1>
-    <p>Platform status</p>
-  </header>
+<a class="skip" href="#main">Skip to content</a>
 
-  <ul class="rows" aria-live="polite">
-    @for (row of rows(); track row.name) {
-      <li>
-        <div>
-          <span class="name">{{ row.name }}</span>
-          <span class="detail">{{ row.detail }}</span>
-        </div>
-        <span class="badge" [class]="row.health">{{ labels[row.health] }}</span>
-      </li>
-    }
-  </ul>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" routerLink="/">
+      <app-logo />
+      <span class="tw-wordmark"><span>Triage</span> Warden</span>
+    </a>
 
-  <button type="button" (click)="refresh()" [disabled]="load().state === 'loading'">
-    Check again
-  </button>
-</main>
+    <nav aria-label="Main">
+      @for (link of links; track link.path) {
+        <a
+          [routerLink]="link.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: link.exact }"
+          ariaCurrentWhenActive="page"
+        >
+          {{ link.label }}
+        </a>
+      }
+    </nav>
+
+    <button type="button" class="tw-btn tw-btn--ghost tw-btn--sm theme" (click)="themes.next()">
+      Theme: {{ themeLabels[themes.theme()] }}
+    </button>
+  </aside>
+
+  <main id="main" tabindex="-1">
+    <router-outlet />
+  </main>
+</div>
