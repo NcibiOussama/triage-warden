@@ -7,8 +7,15 @@ that checks permissions and keeps an audit record.
 
 ## Status
 
-Step 1: the skeleton. The three applications exist, start together, and talk
-to each other. There is no AI yet.
+The three applications exist, start together, and talk to each other. The
+console can import a scanner report (SARIF) and list its findings, and its
+Settings page holds the languages and the LLM providers. There is no AI yet:
+the next step is the triage of a finding with one prompt.
+
+To try the import, use the sample report in
+`control-plane/src/test/resources/sarif/semgrep-sample.sarif`.
+
+The look of the console follows [docs/design-system.md](docs/design-system.md).
 
 ## Run it
 

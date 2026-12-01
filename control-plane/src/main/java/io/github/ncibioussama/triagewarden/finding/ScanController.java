@@ -1,0 +1,76 @@
+package io.github.ncibioussama.triagewarden.finding;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartFile;
+
+@RestController
+@RequestMapping("/api/scans")
+class ScanController {
+
+	private final ScanService service;
+
+	ScanController(ScanService service) {
+		this.service = service;
+	}
+
+	@PostMapping
+	@ResponseStatus(HttpStatus.CREATED)
+	ScanView upload(@RequestParam("file") MultipartFile file) throws IOException {
+		if (file.isEmpty()) {
+			throw FindingException.invalid("not_sarif");
+		}
+		try (InputStream content = file.getInputStream()) {
+			return service.importSarif(file.getOriginalFilename(), content);
+		}
+	}
+
+	@GetMapping
+	List<ScanView> list() {
+		return service.list();
+	}
+
+	@GetMapping("/{id}/findings")
+	FindingPage findings(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "50") int size) {
+		return service.findings(id, page, size);
+	}
+
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void delete(@PathVariable UUID id) {
+		service.delete(id);
+	}
+
+	@ExceptionHandler(FindingException.class)
+	ResponseEntity<Map<String, String>> refused(FindingException ex) {
+		return ResponseEntity.status(ex.status()).body(Map.of("code", ex.code()));
+	}
+
+	/** A file over the size limit is refused before the controller runs. */
+	@RestControllerAdvice
+	static class UploadLimit {
+
+		@ExceptionHandler(MaxUploadSizeExceededException.class)
+		ResponseEntity<Map<String, String>> tooLarge() {
+			return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(Map.of("code", "file_too_large"));
+		}
+	}
+}

@@ -1,0 +1,158 @@
+<header>
+  <h1>{{ t('findings.title') }}</h1>
+  <p class="tw-muted">{{ t('findings.subtitle') }}</p>
+</header>
+
+<section class="tw-card">
+  <div class="tw-card__header">
+    <h2>{{ t('findings.import.title') }}</h2>
+  </div>
+  <form class="tw-card__body import" (submit)="importFile($event, fileInput)" novalidate>
+    <div class="tw-field">
+      <label for="sarif-file">{{ t('findings.import.file') }}</label>
+      <input
+        #fileInput
+        id="sarif-file"
+        class="tw-input file"
+        type="file"
+        accept=".sarif,.json,application/json"
+        aria-describedby="sarif-help"
+        (change)="chooseFile(fileInput)"
+      />
+      <span id="sarif-help" class="tw-field__help">{{ t('findings.import.help') }}</span>
+    </div>
+    <button type="submit" class="tw-btn tw-btn--primary" [disabled]="importing()">
+      {{ t(importing() ? 'findings.import.importing' : 'findings.import.button') }}
+    </button>
+    @if (error(); as message) {
+      <p class="tw-alert tw-alert--danger wide" role="alert">{{ t(message) }}</p>
+    }
+  </form>
+</section>
+
+<section class="tw-card" aria-live="polite">
+  @switch (loadState()) {
+    @case ('loading') {
+      <p class="tw-card__body tw-muted">{{ t('findings.loading') }}</p>
+    }
+    @case ('failed') {
+      <p class="tw-card__body">
+        <span class="tw-alert tw-alert--danger" role="alert">{{ t('findings.loadFailed') }}</span>
+      </p>
+    }
+    @case ('loaded') {
+      @if (selected(); as scan) {
+        <div class="tw-card__header report">
+          <div class="tw-field">
+            <label for="report">{{ t('findings.report') }}</label>
+            <select id="report" class="tw-input" (change)="select($any($event.target).value)">
+              @for (option of scans(); track option.id) {
+                <option [value]="option.id" [selected]="option.id === scan.id">
+                  {{ t('findings.reportOption', { name: option.name, total: option.total }) }}
+                </option>
+              }
+            </select>
+            <span class="tw-field__help">
+              {{ t('findings.importedAt', { date: date(scan.importedAt), tool: scan.tool }) }}
+            </span>
+          </div>
+
+          <div class="row">
+            @if (confirmingDelete()) {
+              <button type="button" class="tw-btn tw-btn--danger tw-btn--sm" (click)="remove()">
+                {{ t('findings.confirmDelete') }}
+              </button>
+              <button type="button" class="tw-btn tw-btn--sm" (click)="confirmingDelete.set(false)">
+                {{ t('findings.cancel') }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="tw-btn tw-btn--ghost tw-btn--sm"
+                (click)="confirmingDelete.set(true)"
+              >
+                {{ t('findings.delete') }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="tw-card__body summary">
+          <strong>{{ t('findings.total', { total: scan.total }) }}</strong>
+          @for (entry of severities; track entry.severity) {
+            <span class="tw-badge" [class]="entry.badge">
+              {{ count(scan, entry.count) }} {{ t(entry.label) }}
+            </span>
+          }
+        </div>
+
+        @if (page(); as result) {
+          @if (result.total === 0) {
+            <p class="tw-card__body tw-muted">{{ t('findings.noFinding') }}</p>
+          } @else {
+            <div class="tw-table-wrap">
+              <table class="tw-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ t('findings.col.severity') }}</th>
+                    <th scope="col">{{ t('findings.col.rule') }}</th>
+                    <th scope="col">{{ t('findings.col.message') }}</th>
+                    <th scope="col">{{ t('findings.col.location') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (finding of result.items; track finding.id) {
+                    <tr>
+                      <td>
+                        <span class="tw-badge" [class]="badge(finding.severity)">
+                          {{ t(label(finding.severity)) }}
+                        </span>
+                      </td>
+                      <td><code>{{ finding.ruleId }}</code></td>
+                      <td class="message">{{ finding.message }}</td>
+                      <td>
+                        @if (finding.filePath) {
+                          <code>
+                            {{ finding.filePath }}{{ finding.startLine ? ':' + finding.startLine : '' }}
+                          </code>
+                        } @else {
+                          <span class="tw-muted">{{ t('findings.noLocation') }}</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (pages() > 1) {
+              <nav class="tw-card__body pager" [attr.aria-label]="t('findings.title')">
+                <button
+                  type="button"
+                  class="tw-btn tw-btn--sm"
+                  [disabled]="result.page === 0"
+                  (click)="goTo(result.page - 1)"
+                >
+                  {{ t('findings.previous') }}
+                </button>
+                <span class="tw-muted">
+                  {{ t('findings.page', { page: result.page + 1, pages: pages() }) }}
+                </span>
+                <button
+                  type="button"
+                  class="tw-btn tw-btn--sm"
+                  [disabled]="result.page + 1 >= pages()"
+                  (click)="goTo(result.page + 1)"
+                >
+                  {{ t('findings.next') }}
+                </button>
+              </nav>
+            }
+          }
+        }
+      } @else {
+        <p class="tw-card__body tw-muted">{{ t('findings.noReport') }}</p>
+      }
+    }
+  }
+</section>

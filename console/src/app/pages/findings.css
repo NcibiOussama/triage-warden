@@ -1,0 +1,82 @@
+:host {
+  display: grid;
+  gap: var(--tw-space-6);
+  max-width: 72rem;
+}
+
+.import {
+  display: grid;
+  grid-template-columns: minmax(0, 28rem) auto;
+  gap: var(--tw-space-4);
+  align-items: end;
+  justify-content: start;
+}
+
+/* The button lines up with the input, not with the help text under it. */
+.import .tw-btn {
+  margin-bottom: 1.375rem;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.file {
+  padding: 0.4375rem var(--tw-space-3);
+}
+
+.report {
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.report .tw-field {
+  flex: 1;
+  min-width: min(100%, 16rem);
+  max-width: 32rem;
+}
+
+.row,
+.summary,
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tw-space-2);
+}
+
+.report .row {
+  margin-bottom: 1.375rem;
+}
+
+.summary {
+  gap: var(--tw-space-3);
+  border-bottom: 1px solid var(--tw-border);
+  font-size: var(--tw-text-sm);
+}
+
+.pager {
+  justify-content: space-between;
+  border-top: 1px solid var(--tw-border);
+  font-size: var(--tw-text-sm);
+}
+
+td code {
+  font-size: var(--tw-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.message {
+  min-width: 16rem;
+}
+
+@media (max-width: 40rem) {
+  .import {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .import .tw-btn {
+    margin-bottom: 0;
+    justify-self: start;
+  }
+}

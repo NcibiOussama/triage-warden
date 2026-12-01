@@ -1,0 +1,100 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Semgrep OSS",
+          "semanticVersion": "1.187.0",
+          "rules": [
+            {
+              "id": "java.lang.security.audit.sqli.jdbc-sqli.jdbc-sqli",
+              "name": "java.lang.security.audit.sqli.jdbc-sqli.jdbc-sqli",
+              "defaultConfiguration": { "level": "warning" },
+              "properties": { "security-severity": "9.1", "tags": ["CWE-89", "security"] }
+            },
+            {
+              "id": "java.lang.security.audit.path-traversal.path-traversal",
+              "defaultConfiguration": { "level": "error" },
+              "properties": { "tags": ["CWE-22", "security"] }
+            },
+            {
+              "id": "java.lang.security.audit.crypto.use-of-md5.use-of-md5",
+              "defaultConfiguration": { "level": "warning" },
+              "properties": { "security-severity": 5.3, "tags": ["CWE-328", "security"] }
+            },
+            {
+              "id": "java.lang.security.audit.verbose-error.verbose-error",
+              "defaultConfiguration": { "level": "note" },
+              "properties": { "tags": ["CWE-209"] }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "java.lang.security.audit.crypto.use-of-md5.use-of-md5",
+          "message": { "text": "Detected MD5 hash algorithm which is considered insecure." },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "src/main/java/com/example/ChecksumUtil.java" },
+                "region": {
+                  "startLine": 17,
+                  "endLine": 17,
+                  "snippet": { "text": "MessageDigest md = MessageDigest.getInstance(\"MD5\");" }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "java.lang.security.audit.sqli.jdbc-sqli.jdbc-sqli",
+          "message": { "text": "Detected a formatted string in a SQL statement. This could lead to SQL injection." },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "src/main/java/com/example/UserRepository.java" },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 90,
+                  "snippet": { "text": "String sql = \"select * from users where name = '\" + name + \"'\";" }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "java.lang.security.audit.verbose-error.verbose-error",
+          "level": "note",
+          "message": { "text": "The error message exposes internal details to the user." },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "src/main/java/com/example/ErrorHandler.java" },
+                "region": { "startLine": 23 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "java.lang.security.audit.path-traversal.path-traversal",
+          "message": { "text": "User input is used to build a file path. <script>alert(1)</script>" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "src/main/java/com/example/FileController.java" },
+                "region": { "startLine": 41, "endLine": 41 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "custom.rule.without.metadata",
+          "message": { "text": "A finding with no location and no rule metadata." }
+        }
+      ]
+    }
+  ]
+}
