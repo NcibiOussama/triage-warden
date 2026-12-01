@@ -6,15 +6,15 @@
 
 .import {
   display: grid;
-  grid-template-columns: minmax(0, 28rem) auto;
+  grid-template-columns: repeat(2, minmax(0, 24rem));
   gap: var(--tw-space-4);
-  align-items: end;
+  align-items: start;
   justify-content: start;
 }
 
-/* The button lines up with the input, not with the help text under it. */
 .import .tw-btn {
-  margin-bottom: 1.375rem;
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .wide {
@@ -100,8 +100,5 @@ td code {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .import .tw-btn {
-    margin-bottom: 0;
-    justify-self: start;
-  }
+
 }

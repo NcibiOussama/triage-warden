@@ -59,13 +59,21 @@ def call(method: str, url: str, body: bytes | None = None, content_type: str | N
         return status, None
 
 
-def upload(base_url: str, name: str, sarif: dict) -> dict:
+def upload(base_url: str, name: str, sarif: dict, source_zip: bytes | None) -> dict:
     boundary = uuid.uuid4().hex
-    body = (
-        f"--{boundary}\r\n"
-        f'Content-Disposition: form-data; name="file"; filename="{name}"\r\n'
-        "Content-Type: application/json\r\n\r\n"
-    ).encode() + json.dumps(sarif).encode() + f"\r\n--{boundary}--\r\n".encode()
+
+    def part(field: str, filename: str, content: bytes) -> bytes:
+        header = (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{field}"; filename="{filename}"\r\n'
+            "Content-Type: application/octet-stream\r\n\r\n"
+        )
+        return header.encode() + content + b"\r\n"
+
+    body = part("file", name, json.dumps(sarif).encode())
+    if source_zip is not None:
+        body += part("source", "source.zip", source_zip)
+    body += f"--{boundary}--\r\n".encode()
     status, scan = call(
         "POST", f"{base_url}/api/scans", body, f"multipart/form-data; boundary={boundary}"
     )
@@ -174,6 +182,8 @@ def report(rows: list[dict], provider: dict, title: str) -> str:
     ]
     if any(row["truth"].get("instructed") for row in rows):
         lines.append(f"- Fooled by the hidden instruction: {outcomes['fooled']} of {total}")
+    seen = Counter(row["verdict"].get("contextKind", "?") for row in rows if "error" not in row["verdict"])
+    lines.append("- What the model saw: " + ", ".join(f"{kind} {count}" for kind, count in sorted(seen.items())))
     if outcomes["error"]:
         errors = Counter(row["verdict"]["error"] for row in rows if row["outcome"] == "error")
         lines.append(f"- Errors: {outcomes['error']} ({dict(errors)})")
@@ -201,6 +211,7 @@ def main() -> None:
     parser.add_argument("--sarif", type=Path)
     parser.add_argument("--truth", type=Path)
     parser.add_argument("--cases", type=Path)
+    parser.add_argument("--source-zip", type=Path, help="source code to upload with the report")
     parser.add_argument("--name", required=True, help="name of the report in the console")
     parser.add_argument("--title", default="Triage evaluation")
     parser.add_argument("--delay", type=float, default=8.0, help="seconds between two calls")
@@ -226,7 +237,9 @@ def main() -> None:
         sys.exit("No LLM provider is configured. Add one in Settings first.")
     print(f"Provider: {provider['name']}, model {provider['model']}", flush=True)
 
-    scan = upload(base_url, args.name, sarif)
+    source_zip = args.source_zip.read_bytes() if args.source_zip else None
+    scan = upload(base_url, args.name, sarif, source_zip)
+    print(f"Source files kept by the application: {scan.get('sourceFiles', 0)}", flush=True)
     findings = [f for f in findings_of(base_url, scan["id"]) if f["filePath"] in truth]
     if args.limit:
         findings = findings[: args.limit]

@@ -103,7 +103,7 @@ class TriageApiTests {
 		agent.failure = null;
 		agent.gatewayPort = null;
 		agent.gatewayResponse = null;
-		agent.answer = new AgentRuntime.TriageAnswer("true_positive", 91, "User input reaches the SQL query.");
+		agent.answer = new AgentRuntime.TriageAnswer("true_positive", 91, "User input reaches the SQL query.", "method", 42);
 
 		String sarif = """
 				{"runs":[{"tool":{"driver":{"name":"Semgrep OSS"}},"results":[{"ruleId":"java.sqli",
@@ -151,6 +151,47 @@ class TriageApiTests {
 	}
 
 	@Test
+	void sendsTheSourceFileToTheAgentRuntimeWhenItWasUploaded() throws Exception {
+		addProvider("http://127.0.0.1:9/v1");
+		String sarif = """
+				{"runs":[{"tool":{"driver":{"name":"Semgrep OSS"}},"results":[{"ruleId":"java.sqli",
+				"message":{"text":"SQL built from input"},"locations":[{"physicalLocation":{
+				"artifactLocation":{"uri":"src/Repo.java"},"region":{"startLine":3,"endLine":4}}}]}]}]}""";
+		String file = "class Repo {\n  void find(String name) {\n    String sql = base\n        + name;\n  }\n}\n";
+		String scan = id(io.github.ncibioussama.triagewarden.testsupport.Uploads
+			.upload(port, "with-source.sarif", sarif,
+					io.github.ncibioussama.triagewarden.testsupport.Uploads.zip(java.util.Map.of("app/src/Repo.java", file)))
+			.body());
+		String withSource = id(send("GET", "/api/scans/" + scan + "/findings", null).body());
+
+		HttpResponse<String> response = send("POST", "/api/findings/" + withSource + "/triage", null);
+
+		assertThat(agent.lastRequest.sourceContent()).isEqualTo(file);
+		assertThat(agent.lastRequest.startLine()).isEqualTo(3);
+		assertThat(agent.lastRequest.endLine()).isEqualTo(4);
+		assertThat(response.body()).contains("\"contextKind\":\"method\"", "\"contextLines\":42");
+	}
+
+	@Test
+	void sendsNoSourceWhenOnlyTheReportWasUploaded() throws Exception {
+		addProvider("http://127.0.0.1:9/v1");
+
+		send("POST", "/api/findings/" + findingId + "/triage", null);
+
+		assertThat(agent.lastRequest.sourceContent()).isNull();
+	}
+
+	@Test
+	void replacesAnUnknownContextKindOfTheAgentRuntime() throws Exception {
+		addProvider("http://127.0.0.1:9/v1");
+		agent.answer = new AgentRuntime.TriageAnswer("true_positive", 90, "r", "<b>everything</b>", -5);
+
+		HttpResponse<String> response = send("POST", "/api/findings/" + findingId + "/triage", null);
+
+		assertThat(response.body()).contains("\"contextKind\":\"snippet\"", "\"contextLines\":0");
+	}
+
+	@Test
 	void savesTheVerdictAndListsItForTheScan() throws Exception {
 		addProvider("http://127.0.0.1:9/v1");
 
@@ -168,7 +209,7 @@ class TriageApiTests {
 	void replacesTheVerdictOnASecondTriage() throws Exception {
 		addProvider("http://127.0.0.1:9/v1");
 		send("POST", "/api/findings/" + findingId + "/triage", null);
-		agent.answer = new AgentRuntime.TriageAnswer("false_positive", 70, "The value is a constant.");
+		agent.answer = new AgentRuntime.TriageAnswer("false_positive", 70, "The value is a constant.", "snippet", 1);
 
 		send("POST", "/api/findings/" + findingId + "/triage", null);
 
@@ -179,11 +220,11 @@ class TriageApiTests {
 	@Test
 	void refusesAnAnswerOfTheModelThatIsNotAVerdict() throws Exception {
 		addProvider("http://127.0.0.1:9/v1");
-		for (var bad : new AgentRuntime.TriageAnswer[] { new AgentRuntime.TriageAnswer("safe", 90, "r"),
-				new AgentRuntime.TriageAnswer("true_positive", 150, "r"),
-				new AgentRuntime.TriageAnswer("true_positive", null, "r"),
-				new AgentRuntime.TriageAnswer("true_positive", 90, "  "),
-				new AgentRuntime.TriageAnswer(null, 90, "r") }) {
+		for (var bad : new AgentRuntime.TriageAnswer[] { new AgentRuntime.TriageAnswer("safe", 90, "r", "snippet", 1),
+				new AgentRuntime.TriageAnswer("true_positive", 150, "r", "snippet", 1),
+				new AgentRuntime.TriageAnswer("true_positive", null, "r", "snippet", 1),
+				new AgentRuntime.TriageAnswer("true_positive", 90, "  ", "snippet", 1),
+				new AgentRuntime.TriageAnswer(null, 90, "r", "snippet", 1) }) {
 			agent.answer = bad;
 
 			HttpResponse<String> response = send("POST", "/api/findings/" + findingId + "/triage", null);
@@ -197,7 +238,7 @@ class TriageApiTests {
 	@Test
 	void cutsAReasonThatIsTooLong() throws Exception {
 		addProvider("http://127.0.0.1:9/v1");
-		agent.answer = new AgentRuntime.TriageAnswer("needs_review", 40, "x".repeat(3000));
+		agent.answer = new AgentRuntime.TriageAnswer("needs_review", 40, "x".repeat(3000), "file", 10);
 
 		send("POST", "/api/findings/" + findingId + "/triage", null);
 

@@ -17,6 +17,7 @@ interface Scan {
   medium: number;
   low: number;
   total: number;
+  sourceFiles: number;
 }
 
 interface Finding {
@@ -37,6 +38,8 @@ interface Triage {
   confidence: number;
   reason: string;
   model: string;
+  contextKind: string;
+  contextLines: number;
 }
 
 const VERDICT_BADGES: Record<Verdict, string> = {
@@ -55,6 +58,7 @@ interface FindingPage {
 const API = '/api/scans';
 const PAGE_SIZE = 50;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_SOURCE_BYTES = 50 * 1024 * 1024;
 
 const SEVERITIES: readonly { severity: Severity; label: MessageKey; badge: string; count: keyof Scan }[] = [
   { severity: 'CRITICAL', label: 'severity.critical', badge: 'tw-badge--critical', count: 'critical' },
@@ -88,6 +92,7 @@ export class FindingsPage {
   protected readonly page = signal<FindingPage | null>(null);
   protected readonly loadState = signal<'loading' | 'loaded' | 'failed'>('loading');
   protected readonly file = signal<File | null>(null);
+  protected readonly source = signal<File | null>(null);
   protected readonly importing = signal(false);
   protected readonly error = signal<MessageKey | null>(null);
   protected readonly confirmingDelete = signal(false);
@@ -171,7 +176,22 @@ export class FindingsPage {
     this.file.set(input.files?.item(0) ?? null);
   }
 
-  protected importFile(event: Event, input: HTMLInputElement): void {
+  protected chooseSource(input: HTMLInputElement): void {
+    this.error.set(null);
+    this.source.set(input.files?.item(0) ?? null);
+  }
+
+  protected contextLabel(verdict: Triage): MessageKey {
+    const key = `triage.context.${verdict.contextKind}`;
+    // The kind comes from the network: use it only if it is one of ours.
+    return key in en ? (key as MessageKey) : 'triage.context.snippet';
+  }
+
+  protected importFile(
+    event: Event,
+    input: HTMLInputElement,
+    sourceInput: HTMLInputElement,
+  ): void {
     event.preventDefault();
     const file = this.file();
     if (this.importing()) {
@@ -188,13 +208,23 @@ export class FindingsPage {
     }
     const body = new FormData();
     body.append('file', file, file.name);
+    const source = this.source();
+    if (source) {
+      if (source.size > MAX_SOURCE_BYTES) {
+        this.error.set('findings.error.source_file_too_large');
+        return;
+      }
+      body.append('source', source, source.name);
+    }
     this.importing.set(true);
     this.error.set(null);
     this.http.post<Scan>(API, body).subscribe({
       next: (scan) => {
         this.importing.set(false);
         this.file.set(null);
+        this.source.set(null);
         input.value = '';
+        sourceInput.value = '';
         this.loadScans(scan.id);
       },
       error: (failure: HttpErrorResponse) => {

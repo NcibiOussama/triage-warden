@@ -5,11 +5,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from app.context import build_context
 from app.gateway import GatewayError, LlmGateway
 from app.prompt import build_prompt
 from app.verdict import BadModelOutput, Verdict, parse_verdict
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 # A verdict is a small JSON object: it does not need a long answer.
 MAX_OUTPUT_TOKENS = 1024
@@ -34,7 +35,19 @@ class TriageRequest(BaseModel):
     severity: str = Field(default="", max_length=16)
     file_path: str | None = Field(default=None, max_length=1000)
     start_line: int | None = Field(default=None, ge=1)
+    end_line: int | None = Field(default=None, ge=1)
     snippet: str | None = Field(default=None, max_length=4000)
+    # The whole source file, when it was uploaded with the report.
+    source_content: str | None = Field(default=None, max_length=600_000)
+
+
+class TriageResponse(Verdict):
+    """The verdict, plus what the model was shown to reach it."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    context_kind: str
+    context_lines: int
 
 
 _gateway = LlmGateway()
@@ -49,15 +62,21 @@ def health() -> Health:
     return Health(status="ok", version=VERSION)
 
 
-@app.post("/triage", response_model=Verdict)
+@app.post("/triage", response_model=TriageResponse)
 def triage(request: TriageRequest, gateway: Annotated[LlmGateway, Depends(get_gateway)]):
+    context = build_context(
+        source=request.source_content,
+        start_line=request.start_line,
+        end_line=request.end_line,
+        snippet=request.snippet,
+    )
     prompt = build_prompt(
         rule_id=request.rule_id,
         message=request.message,
         severity=request.severity,
         file_path=request.file_path,
         start_line=request.start_line,
-        snippet=request.snippet,
+        context=context,
         language=request.language,
     )
     try:
@@ -67,7 +86,10 @@ def triage(request: TriageRequest, gateway: Annotated[LlmGateway, Depends(get_ga
             user=prompt.user,
             max_output_tokens=MAX_OUTPUT_TOKENS,
         )
-        return parse_verdict(answer)
+        verdict = parse_verdict(answer)
+        return TriageResponse(
+            **verdict.model_dump(), context_kind=context.kind, context_lines=context.lines
+        )
     except GatewayError as error:
         return JSONResponse(status_code=502, content={"code": error.code})
     except BadModelOutput:

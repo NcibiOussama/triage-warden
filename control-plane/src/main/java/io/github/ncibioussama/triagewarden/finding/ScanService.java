@@ -3,8 +3,11 @@ package io.github.ncibioussama.triagewarden.finding;
 import java.io.InputStream;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -26,23 +29,45 @@ class ScanService implements Findings {
 
 	private final SarifParser parser;
 
-	ScanService(ScanRepository scans, FindingRepository findings, SarifParser parser) {
+	private final SourceFileRepository sources;
+
+	private final SourceArchive archive;
+
+	ScanService(ScanRepository scans, FindingRepository findings, SarifParser parser, SourceFileRepository sources,
+			SourceArchive archive) {
 		this.scans = scans;
 		this.findings = findings;
 		this.parser = parser;
+		this.sources = sources;
+		this.archive = archive;
 	}
 
 	@Transactional
-	ScanView importSarif(String fileName, InputStream content) {
+	/**
+	 * @param sourceZip the source code of the scanned project as a zip, or null
+	 */
+	ScanView importSarif(String fileName, InputStream content, InputStream sourceZip) {
 		SarifParser.ParsedScan parsed = parser.parse(content);
 		Scan scan = new Scan(UUID.randomUUID(), cleanName(fileName), parsed.tool(), Instant.now());
 		List<Finding> rows = new ArrayList<>(parsed.findings().size());
+		Set<String> paths = new HashSet<>();
 		for (SarifParser.ParsedFinding finding : parsed.findings()) {
 			scan.count(finding.severity());
 			rows.add(new Finding(UUID.randomUUID(), scan.getId(), finding));
+			if (finding.filePath() != null) {
+				paths.add(finding.filePath());
+			}
 		}
+		List<SourceFile> files = new ArrayList<>();
+		if (sourceZip != null) {
+			for (Map.Entry<String, String> file : archive.read(sourceZip, paths).entrySet()) {
+				files.add(new SourceFile(UUID.randomUUID(), scan.getId(), file.getKey(), file.getValue()));
+			}
+		}
+		scan.setSourceFiles(files.size());
 		scans.save(scan);
 		findings.saveAll(rows);
+		sources.saveAll(files);
 		return ScanView.of(scan);
 	}
 
@@ -58,17 +83,27 @@ class ScanService implements Findings {
 		int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
 		Page<Finding> result = findings.findByScanIdOrderBySeverityRankAscFilePathAscStartLineAscIdAsc(scanId,
 				PageRequest.of(safePage, safeSize));
-		return new FindingPage(result.getContent().stream().map(FindingView::of).toList(), result.getTotalElements(),
-				safePage, safeSize);
+		Set<String> withSource = new HashSet<>(sources.findPathsByScanId(scanId));
+		return new FindingPage(
+				result.getContent()
+					.stream()
+					.map((finding) -> FindingView.of(finding, withSource.contains(finding.getFilePath())))
+					.toList(),
+				result.getTotalElements(), safePage, safeSize);
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public Optional<FindingSnapshot> find(UUID id) {
-		return findings.findById(id)
-			.map((finding) -> new FindingSnapshot(finding.getId(), finding.getScanId(), finding.getRuleId(),
-					finding.getMessage(), finding.getSeverity(), finding.getFilePath(), finding.getStartLine(),
-					finding.getSnippet()));
+		return findings.findById(id).map((finding) -> {
+			String source = finding.getFilePath() == null ? null
+					: sources.findByScanIdAndPath(finding.getScanId(), finding.getFilePath())
+						.map(SourceFile::getContent)
+						.orElse(null);
+			return new FindingSnapshot(finding.getId(), finding.getScanId(), finding.getRuleId(), finding.getMessage(),
+					finding.getSeverity(), finding.getFilePath(), finding.getStartLine(), finding.getEndLine(),
+					finding.getSnippet(), source);
+		});
 	}
 
 	@Transactional

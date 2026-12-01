@@ -10,7 +10,8 @@ Input:
 
 Output, in --out-dir:
   - sample.sarif: a small report with the chosen findings;
-  - truth.json: for each of them, whether the vulnerability is real.
+  - truth.json: for each of them, whether the vulnerability is real;
+  - source.zip: the source files of the chosen findings (with --source-dir).
 
 Only the findings whose rule is about the same weakness (CWE) as the test
 case are kept. A cookie rule that fires inside a SQL-injection test says
@@ -28,6 +29,7 @@ import csv
 import json
 import random
 import re
+import zipfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -63,6 +65,7 @@ def main() -> None:
     parser.add_argument("--sarif", type=Path, required=True)
     parser.add_argument("--expected", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--source-dir", type=Path, help="folder of the scanned source files")
     parser.add_argument("--per-group", type=int, default=3, help="findings per category and truth")
     parser.add_argument("--seed", type=int, default=20261201)
     args = parser.parse_args()
@@ -126,6 +129,10 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     (args.out_dir / "sample.sarif").write_text(json.dumps(sample), encoding="utf-8")
     (args.out_dir / "truth.json").write_text(json.dumps(truth, indent=1), encoding="utf-8")
+    if args.source_dir:
+        with zipfile.ZipFile(args.out_dir / "source.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            for uri in sorted(truth):
+                archive.write(args.source_dir / uri, arcname=uri)
     real = sum(1 for entry in truth.values() if entry["vulnerable"])
     print(f"\n{len(truth)} findings sampled: {real} real, {len(truth) - real} false alarms")
     print(f"written to {args.out_dir}")

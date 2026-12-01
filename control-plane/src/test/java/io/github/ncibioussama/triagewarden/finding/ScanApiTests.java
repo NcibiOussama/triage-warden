@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+
+import io.github.ncibioussama.triagewarden.testsupport.Uploads;
 
 /** Tests the scan API through real HTTP calls, as the console uses it. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -119,6 +122,47 @@ class ScanApiTests {
 		assertThat(response.body()).contains("\"code\":\"too_many_findings\"");
 		assertThat(scans.count()).isZero();
 		assertThat(findings.count()).isZero();
+	}
+
+	@Autowired
+	private SourceFileRepository sources;
+
+	@Test
+	void keepsTheSourceFilesOfTheFindingsWhenAnArchiveComesWithTheReport() throws Exception {
+		byte[] archive = Uploads.zip(Map.of("project/src/main/java/com/example/UserRepository.java",
+				"class UserRepository {}", "project/src/main/java/com/example/Unrelated.java", "class Unrelated {}"));
+
+		HttpResponse<String> created = Uploads.upload(port, "semgrep.sarif", sample(), archive);
+
+		assertThat(created.statusCode()).isEqualTo(201);
+		assertThat(created.body()).contains("\"sourceFiles\":1");
+		assertThat(sources.count()).isEqualTo(1);
+		String listed = get("/" + id(created) + "/findings").body();
+		assertThat(count(listed, "\"hasSource\":true")).isEqualTo(1);
+		assertThat(count(listed, "\"hasSource\":false")).isEqualTo(4);
+		// The content of a file is never part of the list.
+		assertThat(listed).doesNotContain("class UserRepository");
+	}
+
+	@Test
+	void savesNothingWhenTheSourceIsNotAZip() throws Exception {
+		HttpResponse<String> response = Uploads.upload(port, "semgrep.sarif", sample(),
+				"not a zip".getBytes(StandardCharsets.UTF_8));
+
+		assertThat(response.statusCode()).isEqualTo(400);
+		assertThat(response.body()).contains("\"code\":\"not_a_zip\"");
+		assertThat(scans.count()).isZero();
+		assertThat(findings.count()).isZero();
+	}
+
+	@Test
+	void deletesTheSourceFilesWithTheirScan() throws Exception {
+		byte[] archive = Uploads.zip(Map.of("src/main/java/com/example/UserRepository.java", "class A {}"));
+		String id = id(Uploads.upload(port, "semgrep.sarif", sample(), archive));
+
+		send("DELETE", "/" + id);
+
+		assertThat(sources.count()).isZero();
 	}
 
 	@Test

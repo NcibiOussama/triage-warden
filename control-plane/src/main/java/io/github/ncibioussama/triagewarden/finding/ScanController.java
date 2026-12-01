@@ -25,6 +25,8 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/scans")
 class ScanController {
 
+	private static final long MAX_REPORT_BYTES = 10L * 1024 * 1024;
+
 	private final ScanService service;
 
 	ScanController(ScanService service) {
@@ -33,12 +35,20 @@ class ScanController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	ScanView upload(@RequestParam("file") MultipartFile file) throws IOException {
+	ScanView upload(@RequestParam("file") MultipartFile file,
+			@RequestParam(name = "source", required = false) MultipartFile source) throws IOException {
 		if (file.isEmpty()) {
 			throw FindingException.invalid("not_sarif");
 		}
-		try (InputStream content = file.getInputStream()) {
-			return service.importSarif(file.getOriginalFilename(), content);
+		// The request may be large because of the source archive, but the
+		// report itself keeps its own, smaller limit.
+		if (file.getSize() > MAX_REPORT_BYTES) {
+			throw new FindingException(HttpStatus.CONTENT_TOO_LARGE, "file_too_large");
+		}
+		boolean withSource = source != null && !source.isEmpty();
+		try (InputStream content = file.getInputStream();
+				InputStream sourceZip = withSource ? source.getInputStream() : null) {
+			return service.importSarif(file.getOriginalFilename(), content, sourceZip);
 		}
 	}
 

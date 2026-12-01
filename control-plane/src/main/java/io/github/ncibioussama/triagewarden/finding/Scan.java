@@ -34,6 +34,9 @@ class Scan {
 	@Column(name = "low_count")
 	private int lowCount;
 
+	@Column(name = "source_files")
+	private int sourceFiles;
+
 	protected Scan() {
 	}
 
@@ -51,6 +54,14 @@ class Scan {
 			case MEDIUM -> mediumCount++;
 			case LOW -> lowCount++;
 		}
+	}
+
+	void setSourceFiles(int sourceFiles) {
+		this.sourceFiles = sourceFiles;
+	}
+
+	int getSourceFiles() {
+		return sourceFiles;
 	}
 
 	UUID getId() {

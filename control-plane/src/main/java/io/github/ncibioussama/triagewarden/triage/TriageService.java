@@ -23,6 +23,8 @@ class TriageService {
 
 	private static final int MAX_REASON = 1000;
 
+	private static final java.util.Set<String> CONTEXT_KINDS = java.util.Set.of("file", "method", "window", "snippet");
+
 	private final Findings findings;
 
 	private final LlmProviders providers;
@@ -52,7 +54,8 @@ class TriageService {
 		try {
 			answer = agentRuntime.triage(new TriageRequest(gateway.openSession(provider.id()),
 					"fr".equals(language) ? "fr" : "en", finding.ruleId(), finding.message(),
-					finding.severity().name(), finding.filePath(), finding.startLine(), finding.snippet()));
+					finding.severity().name(), finding.filePath(), finding.startLine(), finding.endLine(),
+					finding.snippet(), finding.sourceContent()));
 		}
 		catch (AgentRuntimeException ex) {
 			throw new TriageException(HttpStatus.BAD_GATEWAY, ex.code());
@@ -71,7 +74,10 @@ class TriageService {
 		}
 
 		TriageResult result = results.findById(findingId).orElseGet(() -> new TriageResult(findingId, finding.scanId()));
-		result.record(verdict, confidence, reason, provider.name(), provider.model(), Instant.now());
+		String contextKind = CONTEXT_KINDS.contains(answer.contextKind()) ? answer.contextKind() : "snippet";
+		int contextLines = answer.contextLines() == null ? 0 : Math.clamp(answer.contextLines(), 0, 100_000);
+		result.record(verdict, confidence, reason, provider.name(), provider.model(), contextKind, contextLines,
+				Instant.now());
 		return results.save(result).view();
 	}
 

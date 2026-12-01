@@ -123,14 +123,8 @@ The GitHub settings that complete the pipeline are listed in
 
 ## Roadmap
 
-0. Repository and security pipeline
-1. Skeleton of the three applications
-2. Triage with a single prompt, first evaluation
-3. Context builder
-4. RAG over the code and a security knowledge base
-5. Agent loop with read-only tools through the gateway
-6. Agent that proposes and tests fixes, with human approval
-7. Hardening: prompt-injection tests, threat model, budgets
+What is built, what is in progress and what is left is in
+[docs/roadmap.md](docs/roadmap.md).
 
 ## Security
 

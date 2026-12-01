@@ -33,6 +33,12 @@ class TriageResult {
 
 	private String model;
 
+	@Column(name = "context_kind")
+	private String contextKind;
+
+	@Column(name = "context_lines")
+	private int contextLines;
+
 	@Column(name = "created_at")
 	private Instant createdAt;
 
@@ -44,7 +50,10 @@ class TriageResult {
 		this.scanId = scanId;
 	}
 
-	void record(Verdict verdict, int confidence, String reason, String providerName, String model, Instant at) {
+	void record(Verdict verdict, int confidence, String reason, String providerName, String model, String contextKind,
+			int contextLines, Instant at) {
+		this.contextKind = contextKind;
+		this.contextLines = contextLines;
 		this.verdict = verdict;
 		this.confidence = confidence;
 		this.reason = reason;
@@ -54,10 +63,11 @@ class TriageResult {
 	}
 
 	TriageView view() {
-		return new TriageView(findingId, verdict, confidence, reason, providerName, model, createdAt);
+		return new TriageView(findingId, verdict, confidence, reason, providerName, model, contextKind, contextLines,
+				createdAt);
 	}
 
 	record TriageView(UUID findingId, Verdict verdict, int confidence, String reason, String providerName, String model,
-			Instant createdAt) {
+			String contextKind, int contextLines, Instant createdAt) {
 	}
 }
