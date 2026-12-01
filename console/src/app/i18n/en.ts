@@ -98,6 +98,33 @@ export const en = {
   'findings.error.not_found': 'This report no longer exists.',
   'findings.error.generic': 'The report could not be imported. Try again.',
 
+  'verdict.TRUE_POSITIVE': 'True positive',
+  'verdict.FALSE_POSITIVE': 'False positive',
+  'verdict.NEEDS_REVIEW': 'Needs review',
+  'triage.col': 'Verdict',
+  'triage.run': 'Triage',
+  'triage.again': 'Triage again',
+  'triage.running': 'Analysing',
+  'triage.confidence': '{confidence}% sure',
+  'triage.by': 'By {model}',
+  'triage.notice':
+    'A verdict is the opinion of an AI model that saw only the short code stored in the report. Check it before you act on it.',
+  'triage.error.no_provider': 'No LLM provider is configured. Add one in Settings.',
+  'triage.error.provider_unauthorized':
+    'The provider refused the API key. Check the key in Settings.',
+  'triage.error.provider_rate_limited':
+    'The provider is limiting requests. Wait a moment and try again.',
+  'triage.error.provider_model_not_found':
+    'The provider does not know this model. Check the model name in Settings.',
+  'triage.error.provider_unreachable':
+    'The provider did not answer. Check its address in Settings and your connection.',
+  'triage.error.provider_refused': 'The model declined to analyse this finding.',
+  'triage.error.provider_address_refused': 'The address of the provider is no longer allowed.',
+  'triage.error.bad_model_output':
+    'The model did not answer in the expected format. Try again, or use a stronger model.',
+  'triage.error.not_found': 'This finding no longer exists.',
+  'triage.error.generic': 'The triage failed. Try again.',
+
   'settings.title': 'Settings',
   'settings.subtitle': 'Everything that can be changed in Triage Warden.',
   'settings.general': 'General',
@@ -163,6 +190,8 @@ export const en = {
   'settings.error.base_url_unresolvable': 'This address does not exist or cannot be found.',
   'settings.error.api_key_required_on_address_change':
     'The address changed. Enter the API key again: a saved key is never sent to a new address.',
+  'settings.error.anthropic_address':
+    'The Claude API has one address: https://api.anthropic.com',
   'settings.error.not_found': 'This provider no longer exists.',
   'settings.error.required': 'Fill in the name, the address and the model.',
   'settings.error.generic': 'The change could not be saved. Check the values and try again.',

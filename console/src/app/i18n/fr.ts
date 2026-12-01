@@ -103,6 +103,34 @@ export const fr: Record<MessageKey, string> = {
   'findings.error.not_found': "Ce rapport n'existe plus.",
   'findings.error.generic': "Le rapport n'a pas pu être importé. Réessayez.",
 
+  'verdict.TRUE_POSITIVE': 'Vrai positif',
+  'verdict.FALSE_POSITIVE': 'Faux positif',
+  'verdict.NEEDS_REVIEW': 'À vérifier',
+  'triage.col': 'Verdict',
+  'triage.run': 'Trier',
+  'triage.again': 'Trier à nouveau',
+  'triage.running': 'Analyse',
+  'triage.confidence': 'Sûr à {confidence} %',
+  'triage.by': 'Par {model}',
+  'triage.notice':
+    "Un verdict est l'avis d'un modèle d'IA qui n'a vu que le court extrait de code du rapport. Vérifiez-le avant d'agir.",
+  'triage.error.no_provider':
+    "Aucun fournisseur LLM n'est configuré. Ajoutez-en un dans les Paramètres.",
+  'triage.error.provider_unauthorized':
+    'Le fournisseur a refusé la clé API. Vérifiez la clé dans les Paramètres.',
+  'triage.error.provider_rate_limited':
+    'Le fournisseur limite les requêtes. Attendez un instant et réessayez.',
+  'triage.error.provider_model_not_found':
+    'Le fournisseur ne connaît pas ce modèle. Vérifiez le nom du modèle dans les Paramètres.',
+  'triage.error.provider_unreachable':
+    "Le fournisseur n'a pas répondu. Vérifiez son adresse dans les Paramètres et votre connexion.",
+  'triage.error.provider_refused': "Le modèle a refusé d'analyser ce résultat.",
+  'triage.error.provider_address_refused': "L'adresse du fournisseur n'est plus autorisée.",
+  'triage.error.bad_model_output':
+    "Le modèle n'a pas répondu dans le format attendu. Réessayez, ou utilisez un modèle plus puissant.",
+  'triage.error.not_found': "Ce résultat n'existe plus.",
+  'triage.error.generic': 'Le tri a échoué. Réessayez.',
+
   'settings.title': 'Paramètres',
   'settings.subtitle': 'Tout ce qui peut être modifié dans Triage Warden.',
   'settings.general': 'Général',
@@ -170,6 +198,8 @@ export const fr: Record<MessageKey, string> = {
   'settings.error.base_url_unresolvable': "Cette adresse n'existe pas ou est introuvable.",
   'settings.error.api_key_required_on_address_change':
     "L'adresse a changé. Saisissez à nouveau la clé API : une clé enregistrée n'est jamais envoyée à une nouvelle adresse.",
+  'settings.error.anthropic_address':
+    "L'API Claude n'a qu'une adresse : https://api.anthropic.com",
   'settings.error.not_found': "Ce fournisseur n'existe plus.",
   'settings.error.required': "Renseignez le nom, l'adresse et le modèle.",
   'settings.error.generic':

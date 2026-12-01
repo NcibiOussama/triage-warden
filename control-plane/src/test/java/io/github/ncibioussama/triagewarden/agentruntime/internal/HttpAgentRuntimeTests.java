@@ -1,6 +1,7 @@
 package io.github.ncibioussama.triagewarden.agentruntime.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import com.sun.net.httpserver.HttpServer;
 
+import io.github.ncibioussama.triagewarden.agentruntime.AgentRuntime;
 import io.github.ncibioussama.triagewarden.agentruntime.AgentRuntimeHealth;
 
 class HttpAgentRuntimeTests {
@@ -54,8 +56,58 @@ class HttpAgentRuntimeTests {
 		assertThat(new HttpAgentRuntime(baseUrl).health()).isEqualTo(AgentRuntimeHealth.unreachable());
 	}
 
+	private static final AgentRuntime.TriageRequest REQUEST = new AgentRuntime.TriageRequest("session-token", "en",
+			"java.sqli", "SQL built from input", "HIGH", "src/A.java", 12, "String sql = a + b;");
+
+	@Test
+	void sendsTheFindingAndReadsTheVerdict() {
+		java.util.concurrent.atomic.AtomicReference<String> body = new java.util.concurrent.atomic.AtomicReference<>();
+		respond("/triage", 200, "{\"verdict\":\"true_positive\",\"confidence\":91,\"reason\":\"because\"}", body);
+
+		AgentRuntime.TriageAnswer answer = new HttpAgentRuntime(baseUrl).triage(REQUEST);
+
+		assertThat(answer).isEqualTo(new AgentRuntime.TriageAnswer("true_positive", 91, "because"));
+		assertThat(body.get()).contains("\"sessionToken\":\"session-token\"", "\"ruleId\":\"java.sqli\"",
+				"\"startLine\":12", "\"language\":\"en\"");
+	}
+
+	@Test
+	void passesOnTheErrorCodeOfTheRuntime() {
+		respond("/triage", 502, "{\"code\":\"provider_rate_limited\"}", null);
+
+		assertThatThrownBy(() -> new HttpAgentRuntime(baseUrl).triage(REQUEST))
+			.isInstanceOf(AgentRuntime.AgentRuntimeException.class)
+			.hasMessage("provider_rate_limited");
+	}
+
+	@Test
+	void replacesAnErrorCodeThatDoesNotLookLikeOne() {
+		respond("/triage", 500, "{\"code\":\"<script>alert(1)</script>\"}", null);
+
+		assertThatThrownBy(() -> new HttpAgentRuntime(baseUrl).triage(REQUEST))
+			.isInstanceOf(AgentRuntime.AgentRuntimeException.class)
+			.hasMessage("agent_error");
+	}
+
+	@Test
+	void reportsAnUnreachableRuntimeOnTriage() {
+		server.stop(0);
+
+		assertThatThrownBy(() -> new HttpAgentRuntime(baseUrl).triage(REQUEST))
+			.isInstanceOf(AgentRuntime.AgentRuntimeException.class)
+			.hasMessage("agent_unreachable");
+	}
+
 	private void respondOnHealth(int status, String json) {
-		server.createContext("/health", exchange -> {
+		respond("/health", status, json, null);
+	}
+
+	private void respond(String path, int status, String json,
+			java.util.concurrent.atomic.AtomicReference<String> requestBody) {
+		server.createContext(path, exchange -> {
+			if (requestBody != null) {
+				requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+			}
 			byte[] body = json.getBytes(StandardCharsets.UTF_8);
 			exchange.getResponseHeaders().add("Content-Type", "application/json");
 			exchange.sendResponseHeaders(status, body.length);

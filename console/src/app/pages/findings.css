@@ -51,7 +51,6 @@
 
 .summary {
   gap: var(--tw-space-3);
-  border-bottom: 1px solid var(--tw-border);
   font-size: var(--tw-text-sm);
 }
 
@@ -67,7 +66,33 @@ td code {
 }
 
 .message {
-  min-width: 16rem;
+  min-width: 14rem;
+}
+
+.notice {
+  padding-top: 0;
+  padding-bottom: var(--tw-space-4);
+}
+
+.notice .tw-alert {
+  display: block;
+}
+
+.verdict {
+  min-width: 15rem;
+}
+
+.verdict > * + * {
+  margin-top: var(--tw-space-2);
+}
+
+.verdict .small,
+.reason {
+  font-size: var(--tw-text-xs);
+}
+
+.reason {
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 40rem) {

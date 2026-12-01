@@ -2,6 +2,7 @@ package io.github.ncibioussama.triagewarden.settings;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -9,10 +10,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class LlmProviderService {
+class LlmProviderService implements LlmProviders {
 
 	/** Below this length, showing the last characters would reveal too much. */
 	private static final int MIN_KEY_LENGTH_FOR_HINT = 12;
+
+	/** The Claude API has one address. Another one would receive the key. */
+	private static final String ANTHROPIC_ADDRESS = "https://api.anthropic.com";
 
 	private final LlmProviderRepository repository;
 
@@ -37,7 +41,7 @@ class LlmProviderService {
 		LlmProvider provider = new LlmProvider(UUID.randomUUID(), Instant.now());
 		provider.setName(request.name().trim());
 		provider.setKind(request.kind());
-		provider.setBaseUrl(baseUrlPolicy.check(request.baseUrl()));
+		provider.setBaseUrl(checkAddress(request));
 		provider.setModel(request.model().trim());
 		if (hasText(request.apiKey())) {
 			storeKey(provider, request.apiKey());
@@ -49,9 +53,9 @@ class LlmProviderService {
 
 	@Transactional
 	LlmProviderView update(UUID id, LlmProviderRequest request) {
-		LlmProvider provider = find(id);
+		LlmProvider provider = require(id);
 		requireFreeName(request.name(), id);
-		String baseUrl = baseUrlPolicy.check(request.baseUrl());
+		String baseUrl = checkAddress(request);
 		boolean addressChanged = !baseUrl.equals(provider.getBaseUrl());
 		// A stored key must never follow a new address: otherwise, changing the
 		// address would send the key to another server.
@@ -70,7 +74,7 @@ class LlmProviderService {
 
 	@Transactional
 	void delete(UUID id) {
-		LlmProvider provider = find(id);
+		LlmProvider provider = require(id);
 		repository.delete(provider);
 		if (provider.isDefault()) {
 			repository.findAllByOrderByCreatedAtAsc()
@@ -83,12 +87,44 @@ class LlmProviderService {
 
 	@Transactional
 	LlmProviderView makeDefault(UUID id) {
-		LlmProvider chosen = find(id);
+		LlmProvider chosen = require(id);
 		repository.findAll().forEach((provider) -> provider.setDefault(provider.getId().equals(id)));
 		return LlmProviderView.of(chosen);
 	}
 
-	private LlmProvider find(UUID id) {
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<LlmProviderAccess> defaultProvider() {
+		return repository.findAll().stream().filter(LlmProvider::isDefault).findFirst().map(this::access);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<LlmProviderAccess> find(UUID id) {
+		return repository.findById(id).map(this::access);
+	}
+
+	private LlmProviderAccess access(LlmProvider provider) {
+		try {
+			baseUrlPolicy.check(provider.getBaseUrl());
+		}
+		catch (SettingsException ex) {
+			throw new AddressRefusedException(ex.code());
+		}
+		String apiKey = provider.getApiKeyCiphertext() == null ? null : cipher.decrypt(provider.getApiKeyCiphertext());
+		return new LlmProviderAccess(provider.getId(), provider.getName(), provider.getKind(), provider.getBaseUrl(),
+				provider.getModel(), apiKey);
+	}
+
+	private String checkAddress(LlmProviderRequest request) {
+		String baseUrl = baseUrlPolicy.check(request.baseUrl());
+		if (request.kind() == LlmProviderKind.ANTHROPIC && !baseUrl.equals(ANTHROPIC_ADDRESS)) {
+			throw SettingsException.invalid("anthropic_address");
+		}
+		return baseUrl;
+	}
+
+	private LlmProvider require(UUID id) {
 		return repository.findById(id).orElseThrow(() -> new SettingsException(HttpStatus.NOT_FOUND, "not_found"));
 	}
 

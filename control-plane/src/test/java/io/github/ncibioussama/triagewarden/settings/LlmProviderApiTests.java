@@ -147,6 +147,51 @@ class LlmProviderApiTests {
 		assertThat(response.body()).doesNotContain(KEY);
 	}
 
+	@Test
+	void acceptsOnlyTheOfficialAddressForTheClaudeApi() throws Exception {
+		String elsewhere = """
+				{"name":"Claude","kind":"ANTHROPIC","baseUrl":"https://example.com","model":"claude-opus-5-5","apiKey":"k"}""";
+		String official = elsewhere.replace("https://example.com", "https://api.anthropic.com/");
+
+		HttpResponse<String> refused = send("POST", "", elsewhere);
+		HttpResponse<String> accepted = send("POST", "", official);
+
+		assertThat(refused.statusCode()).isEqualTo(400);
+		assertThat(refused.body()).contains("\"code\":\"anthropic_address\"");
+		assertThat(accepted.statusCode()).isEqualTo(201);
+		assertThat(accepted.body()).contains("\"baseUrl\":\"https://api.anthropic.com\"");
+	}
+
+	@Autowired
+	private LlmProviders providers;
+
+	@Test
+	void givesTheDecryptedKeyOnlyThroughTheInternalInterface() throws Exception {
+		assertThat(providers.defaultProvider()).isEmpty();
+		send("POST", "", provider("Groq", "https://api.groq.com/openai/v1", KEY));
+
+		LlmProviderAccess access = providers.defaultProvider().orElseThrow();
+
+		assertThat(access.apiKey()).isEqualTo(KEY);
+		assertThat(access.toString()).doesNotContain(KEY);
+		assertThat(providers.find(access.id())).contains(access);
+	}
+
+	@Test
+	void checksTheAddressAgainWhenAProviderIsUsed() throws Exception {
+		send("POST", "", provider("Moved", "https://rebind.test/v1", KEY));
+		// The name now points inside the network, as in a DNS rebinding attack.
+		FakeHostResolver.privateHosts.add("rebind.test");
+		try {
+			org.assertj.core.api.Assertions.assertThatThrownBy(() -> providers.defaultProvider())
+				.isInstanceOf(LlmProviders.AddressRefusedException.class)
+				.hasMessage("base_url_private_address");
+		}
+		finally {
+			FakeHostResolver.privateHosts.clear();
+		}
+	}
+
 	private String defaultName() {
 		return repository.findAll().stream().filter(LlmProvider::isDefault).map(LlmProvider::getName).reduce((a, b) -> {
 			throw new AssertionError("more than one default provider");

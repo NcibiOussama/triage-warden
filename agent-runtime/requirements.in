@@ -2,3 +2,5 @@
 # After a change, rebuild requirements.txt (see README.md).
 fastapi==0.165.0
 uvicorn==0.55.0
+# Calls the LLM gateway of the control plane.
+httpx==0.29.0

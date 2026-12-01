@@ -9,8 +9,9 @@ that checks permissions and keeps an audit record.
 
 The three applications exist, start together, and talk to each other. The
 console can import a scanner report (SARIF) and list its findings, and its
-Settings page holds the languages and the LLM providers. There is no AI yet:
-the next step is the triage of a finding with one prompt.
+Settings page holds the languages and the LLM providers. A finding can be
+triaged with one prompt: the model answers true positive, false positive or
+needs review, with a confidence and a reason.
 
 To try the import, use the sample report in
 `control-plane/src/test/resources/sarif/semgrep-sample.sarif`.
@@ -57,6 +58,31 @@ call its own internal network.
 
 There is no login yet. Anyone who can open the console can change the
 settings, so keep it on your own machine: it only listens on `127.0.0.1`.
+
+## Triage
+
+On the **Findings** page, the **Triage** button asks the default LLM provider
+whether a finding is real. How a triage runs:
+
+1. The console asks the control plane.
+2. The control plane opens a short session on its LLM gateway and sends the
+   finding, with the token of that session, to the agent runtime.
+3. The agent runtime writes the prompt
+   ([agent-runtime/app/prompt.py](agent-runtime/app/prompt.py)) and asks the
+   gateway to send it.
+4. The gateway adds the API key and calls the provider.
+5. The agent runtime checks that the answer is a valid verdict, and the
+   control plane checks it again and saves it.
+
+The agent runtime never has an API key and cannot reach the internet. Its
+session token expires after three minutes and allows four calls to one
+provider.
+
+The code in a report is untrusted and may contain text that tries to instruct
+the model (prompt injection). The prompt keeps instructions and data apart,
+and wraps the data in markers that contain a random value. This lowers the
+risk; it does not remove it. For now the model sees only the short snippet
+stored in the report, so treat a verdict as an opinion to check.
 
 Each application folder has its own notes: [console](console),
 [control-plane](control-plane), [agent-runtime](agent-runtime/README.md).

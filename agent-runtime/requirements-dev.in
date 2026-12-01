@@ -1,5 +1,4 @@
 # Tools for tests and linting. Not installed in the Docker image.
 -c requirements.txt
 pytest==9.2.0
-httpx==0.29.0
 ruff==0.17.6
