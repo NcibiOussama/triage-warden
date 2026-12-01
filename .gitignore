@@ -39,3 +39,8 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Evaluation data and raw results: downloaded or produced locally, never committed.
+# OWASP Benchmark has its own licence (GPL-2.0), so its code stays out of this repository.
+evals/data/
+evals/results/
