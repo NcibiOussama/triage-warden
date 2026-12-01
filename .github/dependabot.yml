@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Keeps the pinned GitHub Actions up to date.
+  # Add the maven, npm and pip ecosystems when the applications exist.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
