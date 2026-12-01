@@ -1,0 +1,4 @@
+# Keep LF line endings on every machine: these files run in Linux containers.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.ico binary
