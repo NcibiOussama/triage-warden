@@ -6,3 +6,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Wait 7 days before proposing a new version: a fresh release can be
+    # malicious or broken, and a week gives time for it to be noticed.
+    cooldown:
+      default-days: 7
