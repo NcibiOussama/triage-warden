@@ -1,0 +1,44 @@
+:host {
+  display: grid;
+  gap: var(--tw-space-6);
+  max-width: 64rem;
+}
+
+.small {
+  font-size: var(--tw-text-sm);
+}
+
+.notes {
+  display: grid;
+  gap: var(--tw-space-3);
+  border-bottom: 1px solid var(--tw-border);
+  font-size: var(--tw-text-sm);
+}
+
+.editor {
+  display: grid;
+  gap: var(--tw-space-4);
+  border-bottom: 1px solid var(--tw-border);
+  background: var(--tw-surface-2);
+}
+
+.actions,
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tw-space-2);
+}
+
+tbody th {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+tbody th .tw-badge {
+  margin-left: var(--tw-space-2);
+}
+
+/* A long address may break, but only when it does not fit. */
+td code {
+  overflow-wrap: anywhere;
+}

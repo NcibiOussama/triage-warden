@@ -3,7 +3,8 @@ import { Injectable, effect, inject, signal } from '@angular/core';
 
 export type Theme = 'system' | 'light' | 'dark';
 
-const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
+export const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
+
 const STORAGE_KEY = 'tw-theme';
 
 /** Holds the theme choice, applies it to <html>, and remembers it. */
@@ -28,10 +29,6 @@ export class ThemeService {
         // Storage can be blocked by the browser: the choice then lasts one visit.
       }
     });
-  }
-
-  next(): void {
-    this.theme.update((theme) => THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]);
   }
 
   private stored(): Theme {

@@ -133,6 +133,77 @@
   color: var(--tw-brand-text);
 }
 
+/* ---------- Form field: <div class="tw-field"><label><input class="tw-input"> ---------- */
+/* Every input has a visible label above it, never only a placeholder. */
+.tw-field {
+  display: grid;
+  gap: var(--tw-space-1);
+  align-content: start;
+}
+
+.tw-field label {
+  font-size: var(--tw-text-sm);
+  font-weight: 500;
+}
+
+.tw-field__help {
+  color: var(--tw-text-muted);
+  font-size: var(--tw-text-xs);
+}
+
+.tw-input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 var(--tw-space-3);
+  border: 1px solid var(--tw-border-strong);
+  border-radius: var(--tw-radius-md);
+  background: var(--tw-surface);
+  color: var(--tw-text);
+  font: inherit;
+  font-size: var(--tw-text-sm);
+}
+
+.tw-input.tw-mono {
+  font-family: var(--tw-font-mono);
+}
+
+.tw-input::placeholder {
+  color: var(--tw-text-muted);
+}
+
+/* Two columns on a wide screen, one on a narrow screen. */
+.tw-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--tw-space-4);
+}
+
+.tw-form-grid__wide {
+  grid-column: 1 / -1;
+}
+
+/* ---------- Alert: <p class="tw-alert tw-alert--danger"> ---------- */
+/* A message the user should not miss. The bar on the left repeats the colour. */
+.tw-alert {
+  margin: 0;
+  padding: var(--tw-space-2) var(--tw-space-3);
+  border-left: 3px solid var(--tw-border-strong);
+  background: var(--tw-surface-2);
+  font-size: var(--tw-text-sm);
+}
+
+.tw-alert--warning {
+  border-left-color: var(--tw-medium);
+  background: var(--tw-medium-soft);
+  color: var(--tw-medium);
+}
+
+.tw-alert--danger {
+  border-left-color: var(--tw-critical);
+  background: var(--tw-critical-soft);
+  color: var(--tw-critical);
+}
+
 /* ---------- Card: <section class="tw-card"> ---------- */
 .tw-card {
   border: 1px solid var(--tw-border);

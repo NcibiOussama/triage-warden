@@ -84,6 +84,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Compose needs a .env file to read the configuration. The images are
+      # only built here, never started, so the placeholder values are enough.
+      - run: cp .env.example .env
       - run: docker compose build
       - name: Scan each image for known vulnerabilities
         run: |

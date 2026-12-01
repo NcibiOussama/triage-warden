@@ -1,0 +1,284 @@
+<header>
+  <h1>{{ t('settings.title') }}</h1>
+  <p class="tw-muted">{{ t('settings.subtitle') }}</p>
+</header>
+
+<section class="tw-card">
+  <div class="tw-card__header">
+    <h2>{{ t('settings.general') }}</h2>
+  </div>
+  <div class="tw-card__body tw-form-grid">
+    <div class="tw-field">
+      <label for="language">{{ t('settings.language') }}</label>
+      <select
+        id="language"
+        class="tw-input"
+        [value]="i18n.lang()"
+        (change)="setLanguage($any($event.target).value)"
+      >
+        @for (language of languages; track language.code) {
+          <option [value]="language.code" [selected]="language.code === i18n.lang()">
+            {{ language.name }}
+          </option>
+        }
+      </select>
+    </div>
+
+    <div class="tw-field">
+      <label for="theme">{{ t('settings.theme') }}</label>
+      <select
+        id="theme"
+        class="tw-input"
+        [value]="themes.theme()"
+        (change)="setTheme($any($event.target).value)"
+      >
+        @for (theme of themeChoices; track theme) {
+          <option [value]="theme" [selected]="theme === themes.theme()">
+            {{ t(themeLabel(theme)) }}
+          </option>
+        }
+      </select>
+    </div>
+
+    <p class="tw-muted tw-form-grid__wide small">{{ t('settings.generalHelp') }}</p>
+  </div>
+</section>
+
+<section class="tw-card">
+  <div class="tw-card__header">
+    <h2>{{ t('settings.llm.title') }}</h2>
+    @if (!form()) {
+      <button type="button" class="tw-btn tw-btn--primary tw-btn--sm" (click)="startAdding()">
+        {{ t('settings.llm.add') }}
+      </button>
+    }
+  </div>
+
+  <div class="tw-card__body notes">
+    <p>{{ t('settings.llm.help') }}</p>
+    <p class="tw-alert">{{ t('settings.llm.keyNotice') }}</p>
+    <p class="tw-alert tw-alert--warning">{{ t('settings.llm.noLoginWarning') }}</p>
+    @if (listError(); as error) {
+      <p class="tw-alert tw-alert--danger" role="alert">{{ t(error) }}</p>
+    }
+  </div>
+
+  @if (form(); as form) {
+    <form class="tw-card__body editor" (submit)="save($event)" autocomplete="off" novalidate>
+      <h3>
+        @if (form.id) {
+          {{ t('settings.llm.form.editTitle', { name: form.editedName }) }}
+        } @else {
+          {{ t('settings.llm.form.addTitle') }}
+        }
+      </h3>
+
+      <div class="tw-form-grid">
+        @if (!form.id) {
+          <div class="tw-field tw-form-grid__wide">
+            <label for="preset">{{ t('settings.llm.form.preset') }}</label>
+            <select id="preset" class="tw-input" (change)="applyPreset($any($event.target).value)">
+              <option value="">{{ t('settings.llm.form.presetCustom') }}</option>
+              @for (preset of presets; track preset.name) {
+                <option [value]="preset.name">{{ preset.name }}</option>
+              }
+            </select>
+            <span class="tw-field__help">{{ t('settings.llm.form.presetHelp') }}</span>
+          </div>
+        }
+
+        <div class="tw-field">
+          <label for="name">{{ t('settings.llm.form.name') }}</label>
+          <input
+            id="name"
+            class="tw-input"
+            type="text"
+            maxlength="80"
+            required
+            [value]="form.name"
+            (input)="patch({ name: $any($event.target).value })"
+          />
+        </div>
+
+        <div class="tw-field">
+          <label for="kind">{{ t('settings.llm.form.kind') }}</label>
+          <select
+            id="kind"
+            class="tw-input"
+            [value]="form.kind"
+            (change)="setKind($any($event.target).value)"
+          >
+            @for (kind of kinds; track kind) {
+              <option [value]="kind" [selected]="kind === form.kind">{{ t(kindLabel(kind)) }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="tw-field tw-form-grid__wide">
+          <label for="address">{{ t('settings.llm.form.address') }}</label>
+          <input
+            id="address"
+            class="tw-input tw-mono"
+            type="url"
+            maxlength="300"
+            required
+            placeholder="https://"
+            aria-describedby="address-help"
+            [value]="form.baseUrl"
+            (input)="patch({ baseUrl: $any($event.target).value })"
+          />
+          <span id="address-help" class="tw-field__help">
+            {{ t('settings.llm.form.addressHelp') }}
+          </span>
+        </div>
+
+        <div class="tw-field">
+          <label for="model">{{ t('settings.llm.form.model') }}</label>
+          <input
+            id="model"
+            class="tw-input tw-mono"
+            type="text"
+            maxlength="120"
+            required
+            aria-describedby="model-help"
+            [value]="form.model"
+            (input)="patch({ model: $any($event.target).value })"
+          />
+          <span id="model-help" class="tw-field__help">{{ t('settings.llm.form.modelHelp') }}</span>
+        </div>
+
+        <div class="tw-field">
+          <label for="api-key">{{ t('settings.llm.form.key') }}</label>
+          <!-- type="password" hides the key on screen; autocomplete="new-password"
+               asks the browser not to fill in or offer a saved password here. -->
+          <input
+            id="api-key"
+            class="tw-input tw-mono"
+            type="password"
+            maxlength="500"
+            autocomplete="new-password"
+            spellcheck="false"
+            aria-describedby="key-help"
+            [value]="form.apiKey"
+            (input)="patch({ apiKey: $any($event.target).value })"
+          />
+          <span id="key-help" class="tw-field__help">
+            {{ t(form.id ? 'settings.llm.form.keyHelpEdit' : 'settings.llm.form.keyHelpNew') }}
+          </span>
+        </div>
+      </div>
+
+      @if (formError(); as error) {
+        <p class="tw-alert tw-alert--danger" role="alert">{{ t(error) }}</p>
+      }
+
+      <div class="actions">
+        <button type="submit" class="tw-btn tw-btn--primary" [disabled]="saving()">
+          {{ t(saving() ? 'settings.llm.form.saving' : 'settings.llm.form.save') }}
+        </button>
+        <button type="button" class="tw-btn" (click)="closeForm()">
+          {{ t('settings.llm.cancel') }}
+        </button>
+      </div>
+    </form>
+  }
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <p class="tw-card__body tw-muted">{{ t('settings.llm.loading') }}</p>
+    }
+    @case ('failed') {
+      <p class="tw-card__body">
+        <span class="tw-alert tw-alert--danger" role="alert">{{ t('settings.llm.loadFailed') }}</span>
+      </p>
+    }
+    @case ('loaded') {
+      @if (providers().length === 0) {
+        <p class="tw-card__body tw-muted">{{ t('settings.llm.empty') }}</p>
+      } @else {
+        <div class="tw-table-wrap">
+          <table class="tw-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('settings.llm.col.name') }}</th>
+                <th scope="col">{{ t('settings.llm.col.kind') }}</th>
+                <th scope="col">{{ t('settings.llm.col.address') }}</th>
+                <th scope="col">{{ t('settings.llm.col.model') }}</th>
+                <th scope="col">{{ t('settings.llm.col.key') }}</th>
+                <th scope="col">{{ t('settings.llm.col.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (provider of providers(); track provider.id) {
+                <tr>
+                  <th scope="row">
+                    {{ provider.name }}
+                    @if (provider.isDefault) {
+                      <span class="tw-badge tw-badge--brand">{{ t('settings.llm.default') }}</span>
+                    }
+                  </th>
+                  <td>{{ t(kindLabel(provider.kind)) }}</td>
+                  <td><code>{{ provider.baseUrl }}</code></td>
+                  <td><code>{{ provider.model }}</code></td>
+                  <td>
+                    @if (!provider.hasApiKey) {
+                      <span class="tw-muted">{{ t('settings.llm.noKey') }}</span>
+                    } @else if (provider.apiKeyLast4) {
+                      {{ t('settings.llm.keyEnding', { last4: provider.apiKeyLast4 }) }}
+                    } @else {
+                      {{ t('settings.llm.keySaved') }}
+                    }
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      @if (confirmingDelete() === provider.id) {
+                        <button
+                          type="button"
+                          class="tw-btn tw-btn--danger tw-btn--sm"
+                          (click)="remove(provider)"
+                        >
+                          {{ t('settings.llm.confirmDelete') }}
+                        </button>
+                        <button
+                          type="button"
+                          class="tw-btn tw-btn--sm"
+                          (click)="confirmingDelete.set(null)"
+                        >
+                          {{ t('settings.llm.cancel') }}
+                        </button>
+                      } @else {
+                        @if (!provider.isDefault) {
+                          <button
+                            type="button"
+                            class="tw-btn tw-btn--sm"
+                            (click)="makeDefault(provider)"
+                          >
+                            {{ t('settings.llm.makeDefault') }}
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          class="tw-btn tw-btn--sm"
+                          (click)="startEditing(provider)"
+                        >
+                          {{ t('settings.llm.edit') }}
+                        </button>
+                        <button
+                          type="button"
+                          class="tw-btn tw-btn--ghost tw-btn--sm"
+                          (click)="confirmingDelete.set(provider.id)"
+                        >
+                          {{ t('settings.llm.delete') }}
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</section>

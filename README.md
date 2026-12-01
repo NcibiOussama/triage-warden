@@ -14,13 +14,42 @@ to each other. There is no AI yet.
 
 You need Docker.
 
+The first time, create the local secrets file. Git ignores it.
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and replace the two `change-me` values, as the comments in the
+file explain (`openssl rand -hex 24` for the database password and
+`openssl rand -base64 32` for the encryption key).
+
+Then start everything:
+
 ```bash
 docker compose up --build --wait
 ```
 
-Then open http://localhost:4200. The page shows whether the console, the
+Open http://localhost:4200. The first page shows whether the console, the
 control plane and the agent runtime are up. Stop everything with
 `docker compose down`.
+
+## Settings
+
+The **Settings** page of the console holds what can be changed:
+
+- the language (English or French) and the theme, saved in the browser;
+- the LLM providers the platform can call, each with its own API key. Any
+  service with an OpenAI-compatible API works (Groq, OpenRouter, Gemini,
+  Hugging Face, a local Ollama), and so does the Claude API.
+
+API keys are encrypted in the database (AES-256-GCM) with the key from
+`.env`. The console can replace a key but never read it back. A provider
+address must be HTTPS and public: this stops the server from being used to
+call its own internal network.
+
+There is no login yet. Anyone who can open the console can change the
+settings, so keep it on your own machine: it only listens on `127.0.0.1`.
 
 Each application folder has its own notes: [console](console),
 [control-plane](control-plane), [agent-runtime](agent-runtime/README.md).

@@ -49,8 +49,14 @@
 
 nav {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--tw-space-1);
+}
+
+/* Settings sits at the bottom of the side bar, apart from the pages. */
+nav a.last {
+  margin-top: auto;
 }
 
 nav a {
@@ -87,12 +93,6 @@ nav a.active:focus-visible {
     var(--tw-focus-ring);
 }
 
-.theme {
-  justify-content: flex-start;
-  margin-top: auto;
-  color: var(--tw-text-muted);
-}
-
 main {
   padding: var(--tw-space-8);
 }
@@ -121,9 +121,10 @@ main:focus {
 
   nav {
     flex-direction: row;
+    flex-wrap: wrap;
   }
 
-  .theme {
+  nav a.last {
     margin: 0 0 0 auto;
   }
 

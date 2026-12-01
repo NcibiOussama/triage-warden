@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { App } from './app';
+import { I18n } from './i18n/i18n';
 
 describe('App shell', () => {
   let fixture: ComponentFixture<App>;
@@ -21,30 +22,24 @@ describe('App shell', () => {
     await fixture.whenStable();
   });
 
+  function navigation(): (string | undefined)[] {
+    return Array.from(element.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
+  }
+
   it('shows the brand and the navigation', () => {
     expect(element.querySelector('.brand')?.textContent).toContain('Triage Warden');
-    const links = Array.from(element.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
-    expect(links).toEqual(['Status', 'How it works', 'Design system']);
+    expect(navigation()).toEqual(['Status', 'How it works', 'Design system', 'Settings']);
   });
 
-  it('follows the system theme by default', () => {
+  it('applies the remembered theme at start-up', () => {
     expect(document.documentElement.dataset['theme']).toBeUndefined();
-    expect(element.querySelector('.theme')?.textContent).toContain('System');
   });
 
-  it('switches the theme, applies it to the page and remembers it', async () => {
-    const button = element.querySelector<HTMLButtonElement>('.theme')!;
-
-    button.click();
+  it('shows the navigation in French when the language changes', async () => {
+    TestBed.inject(I18n).lang.set('fr');
     await fixture.whenStable();
 
-    expect(document.documentElement.dataset['theme']).toBe('light');
-    expect(localStorage.getItem('tw-theme')).toBe('light');
-    expect(button.textContent).toContain('Light');
-
-    button.click();
-    await fixture.whenStable();
-
-    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(navigation()).toEqual(['État', 'Fonctionnement', 'Charte graphique', 'Paramètres']);
+    expect(element.querySelector('.skip')?.textContent).toContain('Aller au contenu');
   });
 });
