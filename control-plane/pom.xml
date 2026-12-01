@@ -15,7 +15,7 @@
 	<description>Triage Warden control plane</description>
 	<properties>
 		<java.version>25</java.version>
-		<spring-modulith.version>2.2.0-M1</spring-modulith.version>
+		<spring-modulith.version>2.2.0</spring-modulith.version>
 	</properties>
 	<dependencies>
 		<dependency>
