@@ -8,9 +8,10 @@ COPY src src
 RUN sh ./mvnw -B -q -ntp -DskipTests package
 
 FROM eclipse-temurin:25-jre-alpine
-RUN addgroup -S app && adduser -S -G app app
+# A numeric user id: Kubernetes and Docker can check it is not root.
+RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
 WORKDIR /app
 COPY --from=build /app/target/control-plane-0.0.1-SNAPSHOT.jar app.jar
-USER app
+USER 10001:10001
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

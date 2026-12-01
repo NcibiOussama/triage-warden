@@ -47,9 +47,8 @@ Every pull request and every push to `main` runs
 |---|---|---|
 | `secrets` | Gitleaks | Passwords and keys in the Git history |
 | `sast` | Semgrep | Vulnerabilities in our own code |
-| `dependencies` | Trivy | Libraries with known CVEs, bad configuration files |
+| `dependencies` | Trivy | Libraries with known CVEs, bad configuration files. It also produces the SBOM, the list of all components (CycloneDX) |
 | `dockerfiles` | Hadolint | Bad Dockerfile practices |
-| `sbom` | Trivy (CycloneDX) | Produces the list of all components |
 
 The pipeline also runs every Monday, because new CVEs appear in old code.
 
