@@ -86,6 +86,8 @@
           }
         </div>
 
+        <p class="tw-card__body notice"><span class="tw-alert">{{ t('triage.notice') }}</span></p>
+
         @if (page(); as result) {
           @if (result.total === 0) {
             <p class="tw-card__body tw-muted">{{ t('findings.noFinding') }}</p>
@@ -98,6 +100,7 @@
                     <th scope="col">{{ t('findings.col.rule') }}</th>
                     <th scope="col">{{ t('findings.col.message') }}</th>
                     <th scope="col">{{ t('findings.col.location') }}</th>
+                    <th scope="col">{{ t('triage.col') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -117,6 +120,43 @@
                           </code>
                         } @else {
                           <span class="tw-muted">{{ t('findings.noLocation') }}</span>
+                        }
+                      </td>
+                      <td class="verdict">
+                        @if (verdicts()[finding.id]; as verdict) {
+                          <div class="row">
+                            <span class="tw-badge" [class]="verdictBadge(verdict.verdict)">
+                              {{ t(verdictLabel(verdict.verdict)) }}
+                            </span>
+                            <span class="tw-muted small">
+                              {{ t('triage.confidence', { confidence: verdict.confidence }) }}
+                            </span>
+                          </div>
+                          <!-- Written by a model: shown as plain text, never as HTML. -->
+                          <p class="reason">{{ verdict.reason }}</p>
+                          <p class="tw-muted small">{{ t('triage.by', { model: verdict.model }) }}</p>
+                        }
+                        <button
+                          type="button"
+                          class="tw-btn tw-btn--sm"
+                          [disabled]="triaging()[finding.id]"
+                          (click)="triage(finding)"
+                        >
+                          @if (triaging()[finding.id]) {
+                            {{ t('triage.running') }}
+                          } @else if (verdicts()[finding.id]) {
+                            {{ t('triage.again') }}
+                          } @else {
+                            {{ t('triage.run') }}
+                          }
+                        </button>
+                        @if (triageErrors()[finding.id]; as message) {
+                          <p class="tw-alert tw-alert--danger" role="alert">
+                            {{ t(message) }}
+                            @if (message === 'triage.error.no_provider') {
+                              <a routerLink="/settings">{{ t('nav.settings') }}</a>
+                            }
+                          </p>
                         }
                       </td>
                     </tr>

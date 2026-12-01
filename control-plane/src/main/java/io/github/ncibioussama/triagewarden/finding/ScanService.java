@@ -4,6 +4,7 @@ import java.io.InputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class ScanService {
+class ScanService implements Findings {
 
 	private static final int MAX_PAGE_SIZE = 200;
 
@@ -59,6 +60,15 @@ class ScanService {
 				PageRequest.of(safePage, safeSize));
 		return new FindingPage(result.getContent().stream().map(FindingView::of).toList(), result.getTotalElements(),
 				safePage, safeSize);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<FindingSnapshot> find(UUID id) {
+		return findings.findById(id)
+			.map((finding) -> new FindingSnapshot(finding.getId(), finding.getScanId(), finding.getRuleId(),
+					finding.getMessage(), finding.getSeverity(), finding.getFilePath(), finding.getStartLine(),
+					finding.getSnippet()));
 	}
 
 	@Transactional

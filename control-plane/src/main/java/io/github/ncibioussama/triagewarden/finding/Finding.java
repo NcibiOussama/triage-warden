@@ -61,6 +61,10 @@ class Finding {
 		return id;
 	}
 
+	UUID getScanId() {
+		return scanId;
+	}
+
 	String getRuleId() {
 		return ruleId;
 	}

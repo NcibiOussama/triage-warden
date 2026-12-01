@@ -42,6 +42,9 @@ services:
   agent-runtime:
     <<: *hardening
     build: ./agent-runtime
+    environment:
+      # Where it asks for LLM calls. It has no API key and no internet access.
+      CONTROL_PLANE_URL: http://control-plane:8080
     networks: [backend]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]

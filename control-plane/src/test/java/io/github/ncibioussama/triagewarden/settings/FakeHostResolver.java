@@ -9,8 +9,14 @@ import java.net.UnknownHostException;
  */
 class FakeHostResolver implements HostResolver {
 
+	/** Hosts that a test moves to a private address after they were saved. */
+	static final java.util.Set<String> privateHosts = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
 	@Override
 	public InetAddress[] resolve(String host) throws UnknownHostException {
+		if (privateHosts.contains(host)) {
+			return new InetAddress[] { address(10, 0, 0, 5) };
+		}
 		if (host.equals("unknown.test")) {
 			throw new UnknownHostException(host);
 		}

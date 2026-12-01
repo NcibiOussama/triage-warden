@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { MessageKey, en } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
@@ -26,6 +27,23 @@ interface Finding {
   filePath: string | null;
   startLine: number | null;
 }
+
+type Verdict = 'TRUE_POSITIVE' | 'FALSE_POSITIVE' | 'NEEDS_REVIEW';
+
+/** The verdict of the model for one finding. Its reason is text written by a model. */
+interface Triage {
+  findingId: string;
+  verdict: Verdict;
+  confidence: number;
+  reason: string;
+  model: string;
+}
+
+const VERDICT_BADGES: Record<Verdict, string> = {
+  TRUE_POSITIVE: 'tw-badge--critical',
+  FALSE_POSITIVE: 'tw-badge--success',
+  NEEDS_REVIEW: '',
+};
 
 interface FindingPage {
   items: Finding[];
@@ -54,6 +72,7 @@ const SEVERITIES: readonly { severity: Severity; label: MessageKey; badge: strin
  */
 @Component({
   selector: 'app-findings-page',
+  imports: [RouterLink],
   templateUrl: './findings.html',
   styleUrl: './findings.css',
 })
@@ -72,6 +91,11 @@ export class FindingsPage {
   protected readonly importing = signal(false);
   protected readonly error = signal<MessageKey | null>(null);
   protected readonly confirmingDelete = signal(false);
+
+  /** Verdicts, running triages and triage errors, each by finding id. */
+  protected readonly verdicts = signal<Record<string, Triage>>({});
+  protected readonly triaging = signal<Record<string, boolean>>({});
+  protected readonly triageErrors = signal<Record<string, MessageKey>>({});
 
   protected readonly selected = computed(
     () => this.scans().find((scan) => scan.id === this.selectedId()) ?? null,
@@ -109,6 +133,39 @@ export class FindingsPage {
     }).format(date);
   }
 
+  protected verdictBadge(verdict: Verdict): string {
+    return VERDICT_BADGES[verdict] ?? '';
+  }
+
+  protected verdictLabel(verdict: Verdict): MessageKey {
+    const key = `verdict.${verdict}`;
+    // The verdict comes from the network: use it only if it is one of ours.
+    return key in en ? (key as MessageKey) : 'verdict.NEEDS_REVIEW';
+  }
+
+  protected triage(finding: Finding): void {
+    if (this.triaging()[finding.id]) {
+      return;
+    }
+    this.triaging.update((running) => ({ ...running, [finding.id]: true }));
+    this.triageErrors.update(({ [finding.id]: _cleared, ...others }) => others);
+    this.http
+      .post<Triage>(`/api/findings/${finding.id}/triage`, { language: this.i18n.lang() })
+      .subscribe({
+        next: (result) => {
+          this.verdicts.update((verdicts) => ({ ...verdicts, [finding.id]: result }));
+          this.triaging.update(({ [finding.id]: _done, ...others }) => others);
+        },
+        error: (failure: HttpErrorResponse) => {
+          this.triageErrors.update((errors) => ({
+            ...errors,
+            [finding.id]: errorKey(failure, 'triage.error.'),
+          }));
+          this.triaging.update(({ [finding.id]: _done, ...others }) => others);
+        },
+      });
+  }
+
   protected chooseFile(input: HTMLInputElement): void {
     this.error.set(null);
     this.file.set(input.files?.item(0) ?? null);
@@ -142,7 +199,7 @@ export class FindingsPage {
       },
       error: (failure: HttpErrorResponse) => {
         this.importing.set(false);
-        this.error.set(errorKey(failure));
+        this.error.set(errorKey(failure, 'findings.error.'));
       },
     });
   }
@@ -151,6 +208,7 @@ export class FindingsPage {
     this.confirmingDelete.set(false);
     this.selectedId.set(id);
     this.loadFindings(0);
+    this.loadVerdicts();
   }
 
   protected goTo(page: number): void {
@@ -166,7 +224,7 @@ export class FindingsPage {
     this.http.delete(`${API}/${id}`).subscribe({
       next: () => this.loadScans(null),
       error: (failure: HttpErrorResponse) => {
-        this.error.set(errorKey(failure));
+        this.error.set(errorKey(failure, 'findings.error.'));
         this.loadScans(null);
       },
     });
@@ -181,12 +239,29 @@ export class FindingsPage {
         this.selectedId.set(wanted?.id ?? null);
         if (wanted) {
           this.loadFindings(0);
+          this.loadVerdicts();
         } else {
           this.page.set(null);
           this.loadState.set('loaded');
         }
       },
       error: () => this.loadState.set('failed'),
+    });
+  }
+
+  /** Loads the saved verdicts of the selected report, for all its pages. */
+  private loadVerdicts(): void {
+    const id = this.selectedId();
+    this.verdicts.set({});
+    this.triageErrors.set({});
+    if (!id) {
+      return;
+    }
+    this.http.get<Triage[]>(`${API}/${id}/triage`).subscribe({
+      next: (results) =>
+        this.verdicts.set(Object.fromEntries(results.map((result) => [result.findingId, result]))),
+      // The findings stay usable without their verdicts.
+      error: () => this.verdicts.set({}),
     });
   }
 
@@ -208,14 +283,17 @@ export class FindingsPage {
 }
 
 /** Turns a server answer into a translation key, with a safe fallback. */
-function errorKey(failure: HttpErrorResponse): MessageKey {
-  if (failure.status === 413) {
+function errorKey(
+  failure: HttpErrorResponse,
+  prefix: 'findings.error.' | 'triage.error.',
+): MessageKey {
+  if (failure.status === 413 && prefix === 'findings.error.') {
     return 'findings.error.file_too_large';
   }
   const body: unknown = failure.error;
   const code =
     typeof body === 'object' && body !== null && 'code' in body ? String(body.code) : '';
-  const key = `findings.error.${code}`;
+  const key = `${prefix}${code}`;
   // The code comes from the network: use it only if it is one of our own keys.
-  return key in en ? (key as MessageKey) : 'findings.error.generic';
+  return key in en ? (key as MessageKey) : `${prefix}generic`;
 }

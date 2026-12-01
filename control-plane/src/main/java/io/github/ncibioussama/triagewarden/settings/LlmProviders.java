@@ -1,0 +1,28 @@
+package io.github.ncibioussama.triagewarden.settings;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * How the rest of the control plane gets a provider to call. This is the only
+ * place where an API key leaves the settings module, decrypted.
+ *
+ * Both methods check the address of the provider again. A host name can
+ * resolve to a different address than on the day it was saved (DNS
+ * rebinding), so the check that ran in Settings is not enough.
+ */
+public interface LlmProviders {
+
+	/** The provider used for triage, or empty when none is configured. */
+	Optional<LlmProviderAccess> defaultProvider();
+
+	Optional<LlmProviderAccess> find(UUID id);
+
+	/** The address of a provider no longer passes the safety rules. */
+	class AddressRefusedException extends RuntimeException {
+
+		public AddressRefusedException(String code) {
+			super(code);
+		}
+	}
+}

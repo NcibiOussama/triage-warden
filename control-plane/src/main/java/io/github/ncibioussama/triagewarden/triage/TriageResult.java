@@ -1,0 +1,63 @@
+package io.github.ncibioussama.triagewarden.triage;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "triage_result")
+class TriageResult {
+
+	@Id
+	@Column(name = "finding_id")
+	private UUID findingId;
+
+	@Column(name = "scan_id")
+	private UUID scanId;
+
+	@Enumerated(EnumType.STRING)
+	private Verdict verdict;
+
+	private int confidence;
+
+	private String reason;
+
+	@Column(name = "provider_name")
+	private String providerName;
+
+	private String model;
+
+	@Column(name = "created_at")
+	private Instant createdAt;
+
+	protected TriageResult() {
+	}
+
+	TriageResult(UUID findingId, UUID scanId) {
+		this.findingId = findingId;
+		this.scanId = scanId;
+	}
+
+	void record(Verdict verdict, int confidence, String reason, String providerName, String model, Instant at) {
+		this.verdict = verdict;
+		this.confidence = confidence;
+		this.reason = reason;
+		this.providerName = providerName;
+		this.model = model;
+		this.createdAt = at;
+	}
+
+	TriageView view() {
+		return new TriageView(findingId, verdict, confidence, reason, providerName, model, createdAt);
+	}
+
+	record TriageView(UUID findingId, Verdict verdict, int confidence, String reason, String providerName, String model,
+			Instant createdAt) {
+	}
+}

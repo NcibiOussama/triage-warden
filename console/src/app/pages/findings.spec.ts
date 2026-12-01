@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { I18n } from '../i18n/i18n';
 import { FindingsPage } from './findings';
@@ -52,7 +53,7 @@ describe('FindingsPage', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [FindingsPage],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(FindingsPage);
     http = TestBed.inject(HttpTestingController);
@@ -61,14 +62,25 @@ describe('FindingsPage', () => {
 
   afterEach(() => http.verify());
 
-  async function loaded(scans: object[] = [SCAN], findings: object = FINDINGS): Promise<void> {
+  async function loaded(
+    scans: object[] = [SCAN],
+    findings: object = FINDINGS,
+    verdicts: object[] = [],
+  ): Promise<void> {
     http.expectOne({ method: 'GET', url: API }).flush(scans);
     if (scans.length > 0) {
       http
         .expectOne((request) => request.method === 'GET' && request.url.endsWith('/findings'))
         .flush(findings);
+      http
+        .expectOne((request) => request.method === 'GET' && request.url.endsWith('/triage'))
+        .flush(verdicts);
     }
     await fixture.whenStable();
+  }
+
+  function firstRow(): HTMLElement {
+    return element.querySelector<HTMLElement>('tbody tr')!;
   }
 
   function button(label: string): HTMLButtonElement {
@@ -189,6 +201,88 @@ describe('FindingsPage', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('.pager')!.textContent).toContain('Page 2 of 3');
+  });
+
+  it('shows a saved verdict with its reason as plain text', async () => {
+    await loaded([SCAN], FINDINGS, [
+      {
+        findingId: 'a',
+        verdict: 'TRUE_POSITIVE',
+        confidence: 91,
+        reason: 'Input reaches the query. <b onclick="x()">click</b>',
+        model: 'test-model',
+      },
+    ]);
+
+    const cell = firstRow().querySelector('.verdict')!;
+    expect(cell.textContent).toContain('True positive');
+    expect(cell.textContent).toContain('91% sure');
+    expect(cell.textContent).toContain('By test-model');
+    expect(cell.querySelector('.reason')!.textContent).toContain('<b onclick="x()">click</b>');
+    expect(cell.querySelector('b')).toBeNull();
+    expect(cell.querySelector('button')!.textContent).toContain('Triage again');
+  });
+
+  it('triages a finding and shows the verdict in the language of the user', async () => {
+    await loaded();
+    TestBed.inject(I18n).lang.set('fr');
+    await fixture.whenStable();
+
+    firstRow().querySelector<HTMLButtonElement>('.verdict button')!.click();
+    await fixture.whenStable();
+    expect(firstRow().querySelector('.verdict button')!.textContent).toContain('Analyse');
+
+    const request = http.expectOne({ method: 'POST', url: '/api/findings/a/triage' });
+    expect(request.request.body).toEqual({ language: 'fr' });
+    request.flush({
+      findingId: 'a',
+      verdict: 'FALSE_POSITIVE',
+      confidence: 80,
+      reason: 'La valeur est une constante.',
+      model: 'test-model',
+    });
+    await fixture.whenStable();
+
+    const cell = firstRow().querySelector('.verdict')!;
+    expect(cell.textContent).toContain('Faux positif');
+    expect(cell.textContent).toContain('La valeur est une constante.');
+  });
+
+  it('explains a failed triage and links to Settings when no provider exists', async () => {
+    await loaded();
+    firstRow().querySelector<HTMLButtonElement>('.verdict button')!.click();
+
+    http
+      .expectOne({ method: 'POST', url: '/api/findings/a/triage' })
+      .flush({ code: 'no_provider' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    const alert = firstRow().querySelector('.verdict [role=alert]')!;
+    expect(alert.textContent).toContain('No LLM provider is configured');
+    expect(alert.querySelector('a')!.getAttribute('href')).toBe('/settings');
+    expect(firstRow().querySelector<HTMLButtonElement>('.verdict button')!.disabled).toBe(false);
+  });
+
+  it('falls back to a general message for an unknown triage error', async () => {
+    await loaded();
+    firstRow().querySelector<HTMLButtonElement>('.verdict button')!.click();
+
+    http
+      .expectOne({ method: 'POST', url: '/api/findings/a/triage' })
+      .flush({ code: '<img src=x onerror=alert(1)>' }, { status: 502, statusText: 'Bad Gateway' });
+    await fixture.whenStable();
+
+    const alert = firstRow().querySelector('.verdict [role=alert]')!;
+    expect(alert.textContent).toContain('The triage failed');
+    expect(alert.querySelector('img')).toBeNull();
+  });
+
+  it('shows a general label for a verdict it does not know', async () => {
+    await loaded([SCAN], FINDINGS, [
+      { findingId: 'a', verdict: 'HACKED', confidence: 1, reason: 'r', model: 'm' },
+    ]);
+
+    expect(firstRow().querySelector('.verdict .tw-badge')!.textContent).toContain('Needs review');
   });
 
   it('asks for a confirmation before deleting a report', async () => {
