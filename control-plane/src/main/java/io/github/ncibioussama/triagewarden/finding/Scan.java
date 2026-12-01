@@ -1,0 +1,87 @@
+package io.github.ncibioussama.triagewarden.finding;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "scan")
+class Scan {
+
+	@Id
+	private UUID id;
+
+	private String name;
+
+	private String tool;
+
+	@Column(name = "imported_at")
+	private Instant importedAt;
+
+	@Column(name = "critical_count")
+	private int criticalCount;
+
+	@Column(name = "high_count")
+	private int highCount;
+
+	@Column(name = "medium_count")
+	private int mediumCount;
+
+	@Column(name = "low_count")
+	private int lowCount;
+
+	protected Scan() {
+	}
+
+	Scan(UUID id, String name, String tool, Instant importedAt) {
+		this.id = id;
+		this.name = name;
+		this.tool = tool;
+		this.importedAt = importedAt;
+	}
+
+	void count(Severity severity) {
+		switch (severity) {
+			case CRITICAL -> criticalCount++;
+			case HIGH -> highCount++;
+			case MEDIUM -> mediumCount++;
+			case LOW -> lowCount++;
+		}
+	}
+
+	UUID getId() {
+		return id;
+	}
+
+	String getName() {
+		return name;
+	}
+
+	String getTool() {
+		return tool;
+	}
+
+	Instant getImportedAt() {
+		return importedAt;
+	}
+
+	int getCriticalCount() {
+		return criticalCount;
+	}
+
+	int getHighCount() {
+		return highCount;
+	}
+
+	int getMediumCount() {
+		return mediumCount;
+	}
+
+	int getLowCount() {
+		return lowCount;
+	}
+}

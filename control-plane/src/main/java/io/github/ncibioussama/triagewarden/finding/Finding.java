@@ -1,0 +1,91 @@
+package io.github.ncibioussama.triagewarden.finding;
+
+import java.util.UUID;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "finding")
+class Finding {
+
+	@Id
+	private UUID id;
+
+	@Column(name = "scan_id")
+	private UUID scanId;
+
+	@Column(name = "rule_id")
+	private String ruleId;
+
+	private String message;
+
+	@Enumerated(EnumType.STRING)
+	private Severity severity;
+
+	@Column(name = "severity_rank")
+	private int severityRank;
+
+	@Column(name = "file_path")
+	private String filePath;
+
+	@Column(name = "start_line")
+	private Integer startLine;
+
+	@Column(name = "end_line")
+	private Integer endLine;
+
+	private String snippet;
+
+	protected Finding() {
+	}
+
+	Finding(UUID id, UUID scanId, SarifParser.ParsedFinding parsed) {
+		this.id = id;
+		this.scanId = scanId;
+		this.ruleId = parsed.ruleId();
+		this.message = parsed.message();
+		this.severity = parsed.severity();
+		this.severityRank = parsed.severity().ordinal();
+		this.filePath = parsed.filePath();
+		this.startLine = parsed.startLine();
+		this.endLine = parsed.endLine();
+		this.snippet = parsed.snippet();
+	}
+
+	UUID getId() {
+		return id;
+	}
+
+	String getRuleId() {
+		return ruleId;
+	}
+
+	String getMessage() {
+		return message;
+	}
+
+	Severity getSeverity() {
+		return severity;
+	}
+
+	String getFilePath() {
+		return filePath;
+	}
+
+	Integer getStartLine() {
+		return startLine;
+	}
+
+	Integer getEndLine() {
+		return endLine;
+	}
+
+	String getSnippet() {
+		return snippet;
+	}
+}

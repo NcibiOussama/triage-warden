@@ -1,0 +1,129 @@
+# Design system
+
+The rules for how the console looks. Every new screen follows this document.
+The values live in code in `console/src/styles/`: `tokens.css` (colours, sizes,
+fonts) and `components.css` (buttons, badges, cards, tables, forms). If a
+value changes, change it there and update this document.
+
+## Brand
+
+- **Logo:** the Lintel mark, in `console/src/app/logo.ts` and
+  `console/public/favicon.svg`. It joins the letters T and W: the middle peak
+  of the W rises to become the stem of the T, under an amber beam. It looks
+  like a gate, the warden's gate that every action of the agent must pass.
+- **Wordmark:** "TRIAGE WARDEN" in spaced capitals, "Triage" regular and
+  "Warden" semibold (`.tw-wordmark`).
+- **Feeling:** dark and serious. It must not look like a typical AI product:
+  no blue or violet gradient, no glowing effects, no stock security icons
+  (shields, locks, keyholes).
+
+## Colours
+
+Components use the tokens, never a raw colour. Every token has a light and a
+dark value.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--tw-brand` | `#0b1220` | `#f1f5f9` | Main button, selected item (ink) |
+| `--tw-brand-soft` | `#e2e8f0` | `#24314d` | Background of the selected item |
+| `--tw-accent` | `#f59e0b` | `#f59e0b` | Decoration only (amber) |
+| `--tw-bg` | `#f8fafc` | `#0b1120` | Page background |
+| `--tw-surface` | `#ffffff` | `#111a2e` | Cards, side bar, inputs |
+| `--tw-surface-2` | `#f1f5f9` | `#18233b` | Table headers, hover, notes |
+| `--tw-border` | `#e2e8f0` | `#24314d` | Lines between things |
+| `--tw-border-strong` | `#cbd5e1` | `#3a4a6b` | Borders of buttons and inputs |
+| `--tw-text` | `#0f172a` | `#e8edf5` | Text |
+| `--tw-text-muted` | `#475569` | `#9aa8bf` | Secondary text |
+
+Rules:
+
+- **Amber is never used for text.** Its contrast is too low. It appears in
+  three places only: the beam of the logo, the thin line at the top of the
+  screen, and the marker of the selected page.
+- **No gradient.**
+- **Colour always means the same thing.** Red, orange, yellow, blue and green
+  are reserved for severity and status. Do not use them for decoration.
+
+### Severity and status
+
+Each has a text colour and a soft background (`--tw-critical` and
+`--tw-critical-soft`, and so on).
+
+| Meaning | Token | Light text | Dark text |
+|---|---|---|---|
+| Critical, down, true positive, error | `--tw-critical` | `#b42318` | `#fda29b` |
+| High | `--tw-high` | `#b93815` | `#fdba74` |
+| Medium, warning | `--tw-medium` | `#854d0e` | `#fde047` |
+| Low | `--tw-low` | `#1d4ed8` | `#93c5fd` |
+| Success, up, false positive | `--tw-success` | `#067647` | `#6ce9a6` |
+
+Never show a meaning with colour alone: a badge always has its text.
+
+## Type
+
+- **Text:** IBM Plex Sans, weights 400, 500 and 600.
+- **Code, file paths, addresses, model names:** JetBrains Mono (`.tw-mono` or
+  `<code>`).
+- Both are served from our own server (`@fontsource`), because the
+  Content-Security-Policy forbids loading from another site.
+- Sizes: `--tw-text-xs` 12px, `--tw-text-sm` 14px (tables, buttons, inputs),
+  `--tw-text-md` 16px (body), `--tw-text-lg` 20px (h2), `--tw-text-xl` 24px
+  (h1).
+- One `h1` per page, then `h2` for card titles and `h3` inside a card.
+
+## Space and shape
+
+- Space follows a 4px scale: `--tw-space-1` (4px) to `--tw-space-8` (32px).
+- Corners: `--tw-radius-sm` 6px, `--tw-radius-md` 8px (buttons, inputs),
+  `--tw-radius-lg` 12px (cards).
+- One light shadow, `--tw-shadow`, on cards only.
+- Transitions last 150ms and stop for users who ask for reduced motion.
+
+## Components
+
+They are CSS classes on native HTML elements, so the keyboard and screen
+readers work without extra code.
+
+| Component | Classes | Notes |
+|---|---|---|
+| Button | `tw-btn`, plus `--primary`, `--danger`, `--ghost`, `--sm` | One primary button per view. Height 40px, small 32px. |
+| Badge | `tw-badge`, plus `--critical`, `--high`, `--medium`, `--low`, `--success`, `--brand` | A dot and a text. |
+| Card | `tw-card`, `tw-card__header`, `tw-card__body` | A page is a column of cards. |
+| Table | `tw-table` inside `tw-table-wrap` | The wrapper scrolls sideways, the page never does. Numbers use `tw-num`. |
+| Field | `tw-field` with a `label` and a `tw-input` | A visible label above every input, never only a placeholder. Help text in `tw-field__help`. |
+| Form grid | `tw-form-grid`, `tw-form-grid__wide` | Two columns on a wide screen, one on a narrow screen. |
+| Alert | `tw-alert`, plus `--warning`, `--danger` | Errors use `role="alert"` and sit next to what caused them. |
+
+## Layout
+
+- A side bar on the left with the logo and the navigation; Settings sits at
+  the bottom. Under 768px wide it becomes a top bar.
+- The amber line, 3px high, stays at the top of every screen.
+- Page content has a maximum width (about 64rem) and starts with the `h1` and
+  one sentence that says what the page is for.
+
+## Accessibility
+
+- Contrast: every text and background pair reaches at least 4.5 to 1, in both
+  themes. Check a new pair before using it.
+- One visible focus ring for everything that takes the keyboard focus
+  (`--tw-focus-ring`). Never remove it.
+- A "skip to content" link is the first element of the page.
+- Icons that only decorate are hidden from screen readers (`aria-hidden`).
+- A drawing has a text alternative. The "How it works" page lists the same
+  steps as its diagram.
+
+## Language
+
+- Every text goes through the translation layer (`console/src/app/i18n`), in
+  English and French. Never write a text directly in a template.
+- Technical names stay as they are in both languages: rule identifiers, file
+  paths, model names.
+
+## Security rules that touch the interface
+
+- Show text from outside (scanner reports, model answers, file names) as plain
+  text. Never insert it as HTML.
+- A secret field is a password input and is never filled from the server.
+- Nothing sensitive goes in the browser storage. Only the language and the
+  theme are stored there.

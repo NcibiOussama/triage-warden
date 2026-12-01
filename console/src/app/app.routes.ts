@@ -9,14 +9,14 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/status').then((m) => m.StatusPage),
   },
   {
+    path: 'findings',
+    data: { titleKey: 'nav.findings' },
+    loadComponent: () => import('./pages/findings').then((m) => m.FindingsPage),
+  },
+  {
     path: 'how-it-works',
     data: { titleKey: 'nav.howItWorks' },
     loadComponent: () => import('./pages/how-it-works').then((m) => m.HowItWorksPage),
-  },
-  {
-    path: 'design-system',
-    data: { titleKey: 'nav.designSystem' },
-    loadComponent: () => import('./pages/design-system').then((m) => m.DesignSystemPage),
   },
   {
     path: 'settings',

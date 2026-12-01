@@ -28,7 +28,7 @@ describe('App shell', () => {
 
   it('shows the brand and the navigation', () => {
     expect(element.querySelector('.brand')?.textContent).toContain('Triage Warden');
-    expect(navigation()).toEqual(['Status', 'How it works', 'Design system', 'Settings']);
+    expect(navigation()).toEqual(['Status', 'Findings', 'How it works', 'Settings']);
   });
 
   it('applies the remembered theme at start-up', () => {
@@ -39,7 +39,7 @@ describe('App shell', () => {
     TestBed.inject(I18n).lang.set('fr');
     await fixture.whenStable();
 
-    expect(navigation()).toEqual(['État', 'Fonctionnement', 'Charte graphique', 'Paramètres']);
+    expect(navigation()).toEqual(['État', 'Résultats', 'Fonctionnement', 'Paramètres']);
     expect(element.querySelector('.skip')?.textContent).toContain('Aller au contenu');
   });
 });

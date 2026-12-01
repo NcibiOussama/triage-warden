@@ -32,8 +32,8 @@ export class App {
 
   protected readonly links: NavLink[] = [
     { path: '/', label: 'nav.status', exact: true },
+    { path: '/findings', label: 'nav.findings', exact: false },
     { path: '/how-it-works', label: 'nav.howItWorks', exact: false },
-    { path: '/design-system', label: 'nav.designSystem', exact: false },
   ];
 
   protected readonly settingsLink: NavLink = {
