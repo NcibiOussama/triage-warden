@@ -33,6 +33,11 @@ updates:
     groups:
       angular:
         patterns: ["@angular/*"]
+    # Angular decides which TypeScript version it supports. A new major
+    # version of TypeScript arrives with a new version of Angular.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directories: [/control-plane, /agent-runtime, /console]
@@ -40,3 +45,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # Stay on the long-term-support version of Node. Moving to the next LTS
+    # is a decision for a human, not an automatic update.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
