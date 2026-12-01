@@ -45,9 +45,6 @@ jobs:
     name: Code scan (Semgrep)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    permissions:
-      contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,38 +53,31 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" \
             semgrep scan --config p/default --metrics=off --error \
-            --sarif --output semgrep.sarif
-      - name: Send results to the GitHub Security tab
-        if: always() && github.event.pull_request.head.repo.fork != true
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+            --sarif-output=semgrep.sarif
+      # The findings are printed in the job log. The SARIF file is kept as an
+      # artifact: it is the input the triage agent will read later.
+      - name: Keep the SARIF report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          sarif_file: semgrep.sarif
-          category: semgrep
+          name: semgrep-sarif
+          path: semgrep.sarif
+          if-no-files-found: ignore
 
   dependencies:
     name: Dependency and config scan (Trivy)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    permissions:
-      contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Run Trivy
         run: |
-          docker run --rm -v "$PWD:/src" "$TRIVY_IMAGE" fs \
+          docker run --rm -v "$PWD:/src:ro" "$TRIVY_IMAGE" fs \
             --scanners vuln,misconfig \
             --severity HIGH,CRITICAL --ignore-unfixed \
-            --exit-code 1 \
-            --format sarif --output /src/trivy.sarif /src
-      - name: Send results to the GitHub Security tab
-        if: always() && github.event.pull_request.head.repo.fork != true
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          sarif_file: trivy.sarif
-          category: trivy
+            --exit-code 1 /src
 
   dockerfiles:
     name: Dockerfile check (Hadolint)

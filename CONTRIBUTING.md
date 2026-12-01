@@ -22,4 +22,4 @@ Nobody pushes directly to `main`.
 
 ## Security problems
 
-Do not open a public issue. Follow [SECURITY.md](SECURITY.md).
+Follow [SECURITY.md](SECURITY.md).

@@ -2,11 +2,12 @@
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for a security problem.
+While this repository is private, open an issue with the label `security`.
+Only invited people can see it.
 
-Use GitHub private vulnerability reporting: open the **Security** tab of this
-repository and click **Report a vulnerability**. Only the maintainers can see
-the report.
+When the repository becomes public, do not open a public issue. Use GitHub
+private vulnerability reporting instead: open the **Security** tab and click
+**Report a vulnerability**. Only the maintainers can see the report.
 
 Please include:
 
