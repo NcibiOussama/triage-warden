@@ -27,6 +27,7 @@ import json
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from collections import Counter, defaultdict
@@ -43,6 +44,9 @@ def call(method: str, url: str, body: bytes | None = None, content_type: str | N
     if content_type:
         request.add_header("Content-Type", content_type)
     try:
+        # urllib can also open file:// addresses. main() accepts only http and
+        # https for --base-url, so a local file cannot be read through here.
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         with urllib.request.urlopen(request, timeout=200) as response:
             raw = response.read()
             status = response.status
@@ -205,6 +209,8 @@ def main() -> None:
     parser.add_argument("--out", type=Path, help="where to write the detailed results (JSON)")
     args = parser.parse_args()
     base_url = args.base_url.rstrip("/")
+    if urllib.parse.urlsplit(base_url).scheme not in ("http", "https"):
+        parser.error("--base-url must start with http:// or https://")
 
     if args.cases:
         sarif, truth = sarif_from_cases(json.loads(args.cases.read_text(encoding="utf-8")))
