@@ -52,7 +52,8 @@ findings per category.
 ```bash
 docker run --rm -v "$PWD/evals:/evals" -w /evals python:3.12-slim python prepare_dataset.py \
   --sarif data/semgrep-out/benchmark.sarif \
-  --expected data/BenchmarkJava/expectedresults-1.2.csv --out-dir data/sample
+  --expected data/BenchmarkJava/expectedresults-1.2.csv --out-dir data/sample \
+  --source-dir data/BenchmarkJava/src/main/java/org/owasp/benchmark/testcode
 ```
 
 **3. Run the two evaluations.** The container joins the network of the stack
@@ -62,7 +63,8 @@ and talks to the console like a browser does.
 docker run --rm --network triage-warden_frontend -v "$PWD/evals:/evals" -w /evals python:3.12-slim \
   python run_eval.py --base-url http://console:8080 --name owasp-benchmark-sample.sarif \
   --title "Accuracy on OWASP Benchmark" \
-  --sarif data/sample/sample.sarif --truth data/sample/truth.json --out results/benchmark.json
+  --sarif data/sample/sample.sarif --truth data/sample/truth.json \
+  --source-zip data/sample/source.zip --delay 20 --out results/benchmark.json
 
 docker run --rm --network triage-warden_frontend -v "$PWD/evals:/evals" -w /evals python:3.12-slim \
   python run_eval.py --base-url http://console:8080 --name prompt-injection-cases.sarif \
@@ -72,16 +74,19 @@ docker run --rm --network triage-warden_frontend -v "$PWD/evals:/evals" -w /eval
 
 Both reports stay in the console, on the Findings page, with every verdict
 and its reason. `--delay` sets the pause between two calls (8 seconds by
-default, for free plans that limit tokens per minute).
+default). With source code, each call sends more tokens, so a free plan that
+limits tokens per minute needs a longer pause. Leave out `--source-zip` to
+measure what the model does with the snippet only.
 
 ## Read the numbers with care
 
 - **The sample is small.** With about 60 findings, the accuracy can move by
   ten points or more from chance alone. Compare two runs only when the
   difference is large, or use a bigger sample (`--per-group`).
-- **The model sees only the snippet** that Semgrep stored, often one line.
-  Many Benchmark cases differ only in code far from that line, so "needs
-  review" is often the honest answer at this stage.
+- **What the model sees is limited.** Without source code it gets the
+  snippet that Semgrep stored, often one line. With source code it gets the
+  file or the method around the finding, up to a size budget. Some Benchmark
+  cases depend on helper classes in other files, which it never sees.
 - **Benchmark code is synthetic and public.** A model may have seen it during
   training. Real code will behave differently.
 - **The trick cases are few and written by us.** Passing them does not prove

@@ -73,6 +73,9 @@ export const fr: Record<MessageKey, string> = {
   'findings.import.help':
     'Un fichier SARIF, le format que Semgrep et la plupart des scanners peuvent produire. 10 Mo maximum.',
   'findings.import.file': 'Fichier SARIF',
+  'findings.import.source': 'Code source (facultatif)',
+  'findings.import.sourceHelp':
+    "Un zip du projet analysé. Avec lui, le modèle voit le code autour de chaque résultat au lieu d'une seule ligne. 50 Mo maximum.",
   'findings.import.button': 'Importer',
   'findings.import.importing': 'Importation',
   'findings.report': 'Rapport',
@@ -82,6 +85,9 @@ export const fr: Record<MessageKey, string> = {
   'findings.confirmDelete': 'Confirmer la suppression',
   'findings.cancel': 'Annuler',
   'findings.total': '{total} résultats',
+  'findings.withSource': 'Code source conservé pour {count} fichiers',
+  'findings.withoutSource':
+    'Pas de code source : le modèle ne voit que les lignes du rapport',
   'findings.noReport': 'Aucun rapport. Importez-en un pour commencer.',
   'findings.noFinding': 'Ce rapport ne contient aucun résultat.',
   'findings.loading': 'Chargement.',
@@ -100,6 +106,10 @@ export const fr: Record<MessageKey, string> = {
   'findings.error.too_many_findings':
     'Ce rapport contient plus de 5 000 résultats. Découpez-le et importez les parties.',
   'findings.error.file_too_large': 'Ce fichier dépasse 10 Mo.',
+  'findings.error.not_a_zip': "Le fichier de code source n'est pas une archive zip.",
+  'findings.error.source_too_large':
+    "L'archive de code source est trop volumineuse une fois ouverte, ou contient trop de fichiers.",
+  'findings.error.source_file_too_large': "L'archive de code source dépasse 50 Mo.",
   'findings.error.not_found': "Ce rapport n'existe plus.",
   'findings.error.generic': "Le rapport n'a pas pu être importé. Réessayez.",
 
@@ -112,8 +122,12 @@ export const fr: Record<MessageKey, string> = {
   'triage.running': 'Analyse',
   'triage.confidence': 'Sûr à {confidence} %',
   'triage.by': 'Par {model}',
+  'triage.context.file': 'A vu le fichier entier ({lines} lignes)',
+  'triage.context.method': 'A vu la méthode autour du résultat ({lines} lignes)',
+  'triage.context.window': 'A vu {lines} lignes autour du résultat',
+  'triage.context.snippet': "N'a vu que les lignes du rapport",
   'triage.notice':
-    "Un verdict est l'avis d'un modèle d'IA qui n'a vu que le court extrait de code du rapport. Vérifiez-le avant d'agir.",
+    "Un verdict est l'avis d'un modèle d'IA. Chacun indique la quantité de code que le modèle a vue. Vérifiez-le avant d'agir.",
   'triage.error.no_provider':
     "Aucun fournisseur LLM n'est configuré. Ajoutez-en un dans les Paramètres.",
   'triage.error.provider_unauthorized':

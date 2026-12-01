@@ -19,7 +19,7 @@ public interface AgentRuntime {
 	 * @param language the language to write the reason in, "en" or "fr"
 	 */
 	record TriageRequest(String sessionToken, String language, String ruleId, String message, String severity,
-			String filePath, Integer startLine, String snippet) {
+			String filePath, Integer startLine, Integer endLine, String snippet, String sourceContent) {
 
 		@Override
 		public String toString() {
@@ -27,8 +27,15 @@ public interface AgentRuntime {
 		}
 	}
 
-	/** What the runtime answered. The caller must still check the values. */
-	record TriageAnswer(String verdict, Integer confidence, String reason) {
+	/**
+	 * What the runtime answered. The caller must still check the values.
+	 *
+	 * @param contextKind what the model was shown: "file", "method", "window"
+	 * or "snippet"
+	 * @param contextLines how many lines of code that was
+	 */
+	record TriageAnswer(String verdict, Integer confidence, String reason, String contextKind,
+			Integer contextLines) {
 	}
 
 	/** The runtime failed. The code is short and stable, for translation. */

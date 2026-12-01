@@ -18,6 +18,7 @@ const SCAN = {
   medium: 1,
   low: 0,
   total: 2,
+  sourceFiles: 0,
 };
 
 const FINDINGS = {
@@ -93,8 +94,8 @@ describe('FindingsPage', () => {
     return found;
   }
 
-  function pick(file: File | null): void {
-    const input = element.querySelector<HTMLInputElement>('#sarif-file')!;
+  function pick(file: File | null, field = '#sarif-file'): void {
+    const input = element.querySelector<HTMLInputElement>(field)!;
     Object.defineProperty(input, 'files', {
       configurable: true,
       value: { length: file ? 1 : 0, item: (index: number) => (index === 0 ? file : null) },
@@ -152,6 +153,66 @@ describe('FindingsPage', () => {
     await loaded([{ ...SCAN, name: 'new.sarif' }]);
 
     expect(element.querySelector('#report')!.textContent).toContain('new.sarif');
+  });
+
+  it('sends the source code with the report when a zip is chosen', async () => {
+    await loaded([]);
+    pick(new File(['{"runs":[]}'], 'new.sarif'));
+    pick(new File(['zip bytes'], 'project.zip'), '#source-zip');
+    button('Import').click();
+
+    const upload = http.expectOne({ method: 'POST', url: API });
+    const body = upload.request.body as FormData;
+    expect((body.get('file') as File).name).toBe('new.sarif');
+    expect((body.get('source') as File).name).toBe('project.zip');
+    upload.flush({ ...SCAN, sourceFiles: 3 });
+    await loaded([{ ...SCAN, sourceFiles: 3 }]);
+
+    expect(element.querySelector('.report')!.textContent).toContain('Source code kept for 3 files');
+  });
+
+  it('sends no source field when no zip is chosen, and says the model sees little', async () => {
+    await loaded([]);
+    pick(new File(['{"runs":[]}'], 'new.sarif'));
+    button('Import').click();
+
+    const upload = http.expectOne({ method: 'POST', url: API });
+    expect((upload.request.body as FormData).has('source')).toBe(false);
+    upload.flush(SCAN);
+    await loaded();
+
+    expect(element.querySelector('.report')!.textContent).toContain('No source code');
+  });
+
+  it('refuses a source archive over 50 MB without calling the server', async () => {
+    await loaded([]);
+    pick(new File(['{}'], 'new.sarif'));
+    const big = new File(['x'], 'big.zip');
+    Object.defineProperty(big, 'size', { value: 50 * 1024 * 1024 + 1 });
+    pick(big, '#source-zip');
+
+    button('Import').click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('larger than 50 MB');
+  });
+
+  it('says how much code the model saw for a verdict', async () => {
+    const verdict = { findingId: 'a', verdict: 'TRUE_POSITIVE', confidence: 91, reason: 'r', model: 'm' };
+    await loaded([SCAN], FINDINGS, [{ ...verdict, contextKind: 'method', contextLines: 42 }]);
+
+    expect(firstRow().querySelector('.verdict')!.textContent).toContain(
+      'Saw the method around the finding (42 lines)',
+    );
+  });
+
+  it('falls back to "only the report" for a context kind it does not know', async () => {
+    const verdict = { findingId: 'a', verdict: 'TRUE_POSITIVE', confidence: 91, reason: 'r', model: 'm' };
+    await loaded([SCAN], FINDINGS, [{ ...verdict, contextKind: 'everything', contextLines: 9 }]);
+
+    expect(firstRow().querySelector('.verdict')!.textContent).toContain(
+      'Saw only the lines of the report',
+    );
   });
 
   it('asks for a file before importing', async () => {

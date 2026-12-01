@@ -57,16 +57,17 @@ class HttpAgentRuntimeTests {
 	}
 
 	private static final AgentRuntime.TriageRequest REQUEST = new AgentRuntime.TriageRequest("session-token", "en",
-			"java.sqli", "SQL built from input", "HIGH", "src/A.java", 12, "String sql = a + b;");
+			"java.sqli", "SQL built from input", "HIGH", "src/A.java", 12, 12, "String sql = a + b;",
+			"class A {}");
 
 	@Test
 	void sendsTheFindingAndReadsTheVerdict() {
 		java.util.concurrent.atomic.AtomicReference<String> body = new java.util.concurrent.atomic.AtomicReference<>();
-		respond("/triage", 200, "{\"verdict\":\"true_positive\",\"confidence\":91,\"reason\":\"because\"}", body);
+		respond("/triage", 200, "{\"verdict\":\"true_positive\",\"confidence\":91,\"reason\":\"because\",\"contextKind\":\"file\",\"contextLines\":7}", body);
 
 		AgentRuntime.TriageAnswer answer = new HttpAgentRuntime(baseUrl).triage(REQUEST);
 
-		assertThat(answer).isEqualTo(new AgentRuntime.TriageAnswer("true_positive", 91, "because"));
+		assertThat(answer).isEqualTo(new AgentRuntime.TriageAnswer("true_positive", 91, "because", "file", 7));
 		assertThat(body.get()).contains("\"sessionToken\":\"session-token\"", "\"ruleId\":\"java.sqli\"",
 				"\"startLine\":12", "\"language\":\"en\"");
 	}

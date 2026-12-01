@@ -60,6 +60,8 @@ def test_returns_the_verdict_of_the_model(client):
         "verdict": "true_positive",
         "confidence": 91,
         "reason": "L'entrée atteint la requête.",
+        "contextKind": "snippet",
+        "contextLines": 1,
     }
 
 
@@ -76,6 +78,34 @@ def test_asks_the_gateway_with_the_session_token_and_the_prompt(client, control_
     assert "Write it in French" in body["system"]
     # The token is for the gateway only: it must not leak into the prompt.
     assert "session-token-for-this-job" not in body["system"] + body["user"]
+
+
+def test_shows_the_model_the_file_when_the_source_was_uploaded(client, control_plane):
+    source = "\n".join(
+        [
+            "/* Licence text that says nothing about the bug. */",
+            "class UserRepository {",
+            "    User find(String name) {",
+            "        String base = QUERY;",
+            "        String sql = base + name;",
+            "        return run(sql);",
+            "    }",
+            "}",
+        ]
+    )
+
+    response = client.post(
+        "/triage",
+        json={**REQUEST, "startLine": 5, "endLine": 5, "sourceContent": source},
+    )
+
+    user = json.loads(control_plane.requests[0].content)["user"]
+    assert response.json()["contextKind"] == "file"
+    assert response.json()["contextLines"] == 7
+    assert "code (the whole file):" in user
+    assert ">> 5 |         String sql = base + name;" in user
+    assert "   4 |         String base = QUERY;" in user
+    assert "Licence text" not in user
 
 
 @pytest.mark.parametrize(
@@ -149,6 +179,7 @@ def test_reports_a_gateway_that_does_not_answer():
         {"snippet": "x" * 4001},
         {"message": "x" * 2001},
         {"startLine": 0},
+        {"sourceContent": "x" * 600_001},
     ],
 )
 def test_refuses_a_request_outside_the_limits(client, control_plane, change):

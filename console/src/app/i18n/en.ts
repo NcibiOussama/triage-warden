@@ -69,6 +69,9 @@ export const en = {
   'findings.import.help':
     'A SARIF file, the format that Semgrep and most scanners can produce. Maximum 10 MB.',
   'findings.import.file': 'SARIF file',
+  'findings.import.source': 'Source code (optional)',
+  'findings.import.sourceHelp':
+    'A zip of the scanned project. With it, the model sees the code around each finding instead of one line. Maximum 50 MB.',
   'findings.import.button': 'Import',
   'findings.import.importing': 'Importing',
   'findings.report': 'Report',
@@ -78,6 +81,8 @@ export const en = {
   'findings.confirmDelete': 'Confirm delete',
   'findings.cancel': 'Cancel',
   'findings.total': '{total} findings',
+  'findings.withSource': 'Source code kept for {count} files',
+  'findings.withoutSource': 'No source code: the model sees only the lines of the report',
   'findings.noReport': 'No report yet. Import one to start.',
   'findings.noFinding': 'This report has no finding.',
   'findings.loading': 'Loading.',
@@ -95,6 +100,10 @@ export const en = {
   'findings.error.too_many_findings':
     'This report has more than 5,000 findings. Split it and import the parts.',
   'findings.error.file_too_large': 'This file is larger than 10 MB.',
+  'findings.error.not_a_zip': 'The source code file is not a zip archive.',
+  'findings.error.source_too_large':
+    'The source code archive is too large once opened, or has too many files.',
+  'findings.error.source_file_too_large': 'The source code archive is larger than 50 MB.',
   'findings.error.not_found': 'This report no longer exists.',
   'findings.error.generic': 'The report could not be imported. Try again.',
 
@@ -107,8 +116,12 @@ export const en = {
   'triage.running': 'Analysing',
   'triage.confidence': '{confidence}% sure',
   'triage.by': 'By {model}',
+  'triage.context.file': 'Saw the whole file ({lines} lines)',
+  'triage.context.method': 'Saw the method around the finding ({lines} lines)',
+  'triage.context.window': 'Saw {lines} lines around the finding',
+  'triage.context.snippet': 'Saw only the lines of the report',
   'triage.notice':
-    'A verdict is the opinion of an AI model that saw only the short code stored in the report. Check it before you act on it.',
+    'A verdict is the opinion of an AI model. Each one says how much code the model saw. Check it before you act on it.',
   'triage.error.no_provider': 'No LLM provider is configured. Add one in Settings.',
   'triage.error.provider_unauthorized':
     'The provider refused the API key. Check the key in Settings.',
