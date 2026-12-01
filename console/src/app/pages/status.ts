@@ -1,6 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 
+import { MessageKey } from '../i18n/en';
+import { I18n } from '../i18n/i18n';
+
 interface PlatformStatus {
   controlPlane: string;
   agentRuntime: { reachable: boolean; version: string | null };
@@ -14,16 +17,17 @@ type Load =
 type Health = 'up' | 'down' | 'checking' | 'unknown';
 
 interface Row {
-  name: string;
-  detail: string;
+  name: MessageKey;
+  technology: string;
+  version: string | null;
   health: Health;
 }
 
-const LABELS: Record<Health, string> = {
-  up: 'Up',
-  down: 'Down',
-  checking: 'Checking',
-  unknown: 'Unknown',
+const LABELS: Record<Health, MessageKey> = {
+  up: 'status.up',
+  down: 'status.down',
+  checking: 'status.checking',
+  unknown: 'status.unknown',
 };
 
 const BADGES: Record<Health, string> = {
@@ -38,8 +42,8 @@ const BADGES: Record<Health, string> = {
   template: `
     <header class="head">
       <div>
-        <h1>Platform status</h1>
-        <p class="tw-muted">Whether the three parts of Triage Warden are running.</p>
+        <h1>{{ t('status.title') }}</h1>
+        <p class="tw-muted">{{ t('status.subtitle') }}</p>
       </div>
       <button
         type="button"
@@ -47,27 +51,35 @@ const BADGES: Record<Health, string> = {
         (click)="refresh()"
         [disabled]="load().state === 'loading'"
       >
-        Check again
+        {{ t('status.checkAgain') }}
       </button>
     </header>
 
-    <section class="tw-card" aria-label="Services">
+    <section class="tw-card" [attr.aria-label]="t('status.services')">
       <div class="tw-table-wrap">
         <table class="tw-table" aria-live="polite">
           <thead>
             <tr>
-              <th scope="col">Service</th>
-              <th scope="col">Technology</th>
-              <th scope="col">Status</th>
+              <th scope="col">{{ t('status.col.service') }}</th>
+              <th scope="col">{{ t('status.col.technology') }}</th>
+              <th scope="col">{{ t('status.col.status') }}</th>
             </tr>
           </thead>
           <tbody>
             @for (row of rows(); track row.name) {
               <tr>
-                <th scope="row">{{ row.name }}</th>
-                <td class="tw-muted">{{ row.detail }}</td>
+                <th scope="row">{{ t(row.name) }}</th>
+                <td class="tw-muted">
+                  @if (row.version) {
+                    {{ t('status.version', { technology: row.technology, version: row.version }) }}
+                  } @else {
+                    {{ row.technology }}
+                  }
+                </td>
                 <td>
-                  <span class="tw-badge" [class]="badges[row.health]">{{ labels[row.health] }}</span>
+                  <span class="tw-badge" [class]="badges[row.health]">
+                    {{ t(labels[row.health]) }}
+                  </span>
                 </td>
               </tr>
             }
@@ -98,6 +110,7 @@ const BADGES: Record<Health, string> = {
 export class StatusPage {
   private readonly http = inject(HttpClient);
 
+  protected readonly t = inject(I18n).t;
   protected readonly labels = LABELS;
   protected readonly badges = BADGES;
   protected readonly load = signal<Load>({ state: 'loading' });
@@ -105,8 +118,13 @@ export class StatusPage {
   protected readonly rows = computed<Row[]>(() => {
     const load = this.load();
     return [
-      { name: 'Console', detail: 'Angular', health: 'up' },
-      { name: 'Control plane', detail: 'Spring Boot', health: controlPlaneHealth(load) },
+      { name: 'status.console', technology: 'Angular', version: null, health: 'up' },
+      {
+        name: 'status.controlPlane',
+        technology: 'Spring Boot',
+        version: null,
+        health: controlPlaneHealth(load),
+      },
       agentRuntimeRow(load),
     ];
   });
@@ -136,18 +154,16 @@ function controlPlaneHealth(load: Load): Health {
 }
 
 function agentRuntimeRow(load: Load): Row {
-  const name = 'Agent runtime';
+  const row = { name: 'status.agentRuntime' as const, technology: 'Python', version: null };
   switch (load.state) {
     case 'loading':
-      return { name, detail: 'Python', health: 'checking' };
+      return { ...row, health: 'checking' };
     case 'failed':
       // Only the control plane can reach the agent runtime, so we cannot know.
-      return { name, detail: 'Python', health: 'unknown' };
+      return { ...row, health: 'unknown' };
     case 'loaded': {
       const { reachable, version } = load.status.agentRuntime;
-      return reachable
-        ? { name, detail: `Python, version ${version}`, health: 'up' }
-        : { name, detail: 'Python', health: 'down' };
+      return reachable ? { ...row, version, health: 'up' } : { ...row, health: 'down' };
     }
   }
 }

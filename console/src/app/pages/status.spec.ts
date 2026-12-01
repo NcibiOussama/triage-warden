@@ -9,6 +9,7 @@ describe('StatusPage', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [StatusPage],
       providers: [provideHttpClient(), provideHttpClientTesting()],

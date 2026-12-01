@@ -1,4 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+
+import { MessageKey } from '../i18n/en';
+import { I18n } from '../i18n/i18n';
 
 import { Logo } from '../logo';
 
@@ -12,40 +15,34 @@ import { Logo } from '../logo';
   imports: [Logo],
   template: `
     <header class="head">
-      <h1>Design system</h1>
-      <p class="tw-muted">The colours, type and components of the console.</p>
+      <h1>{{ t('ds.title') }}</h1>
+      <p class="tw-muted">{{ t('ds.subtitle') }}</p>
     </header>
 
     <section class="tw-card">
-      <div class="tw-card__header"><h2>Brand</h2></div>
+      <div class="tw-card__header"><h2>{{ t('ds.brand') }}</h2></div>
       <div class="tw-card__body brand">
         <div class="lockup">
           <app-logo [size]="64" />
           <span class="tw-wordmark"><span>Triage</span> Warden</span>
         </div>
-        <div class="row sizes" aria-label="The mark at 48, 32, 24 and 16 pixels">
+        <div class="row sizes" [attr.aria-label]="t('ds.brandSizes')">
           <app-logo [size]="48" />
           <app-logo [size]="32" />
           <app-logo [size]="24" />
           <app-logo [size]="16" />
         </div>
-        <p class="tw-muted">
-          The mark is called Lintel. It joins the letters T and W: the middle peak of the W rises
-          to become the stem of the T, under an amber beam. It looks like a gate, the warden's
-          gate that every action of the agent must pass. Ink is the brand colour. Amber is only
-          decoration: the beam, the line at the top of the screen and the marker of the selected
-          page.
-        </p>
+        <p class="tw-muted">{{ t('ds.brandText') }}</p>
       </div>
     </section>
 
     <section class="tw-card">
-      <div class="tw-card__header"><h2>Colours</h2></div>
+      <div class="tw-card__header"><h2>{{ t('ds.colours') }}</h2></div>
       <div class="tw-card__body swatches">
         @for (swatch of swatches; track swatch.token) {
           <div class="swatch">
             <span class="chip" [style.background]="'var(' + swatch.token + ')'"></span>
-            <span>{{ swatch.name }}</span>
+            <span>{{ t(swatch.name) }}</span>
             <code class="tw-muted">{{ swatch.token }}</code>
           </div>
         }
@@ -53,55 +50,55 @@ import { Logo } from '../logo';
     </section>
 
     <section class="tw-card">
-      <div class="tw-card__header"><h2>Type</h2></div>
+      <div class="tw-card__header"><h2>{{ t('ds.type') }}</h2></div>
       <div class="tw-card__body type">
-        <h1>Heading 1: IBM Plex Sans 600</h1>
-        <h2>Heading 2: IBM Plex Sans 600</h2>
-        <p>Body text: IBM Plex Sans 400. Clear at small sizes, made for interfaces.</p>
-        <p class="tw-muted">Muted text, for secondary information.</p>
+        <h1>{{ t('ds.type.h1') }}</h1>
+        <h2>{{ t('ds.type.h2') }}</h2>
+        <p>{{ t('ds.type.body') }}</p>
+        <p class="tw-muted">{{ t('ds.type.muted') }}</p>
         <p><code>JetBrains Mono: src/main/java/UserController.java:42</code></p>
       </div>
     </section>
 
     <section class="tw-card">
-      <div class="tw-card__header"><h2>Buttons</h2></div>
+      <div class="tw-card__header"><h2>{{ t('ds.buttons') }}</h2></div>
       <div class="tw-card__body row">
-        <button type="button" class="tw-btn tw-btn--primary">Primary</button>
-        <button type="button" class="tw-btn">Secondary</button>
-        <button type="button" class="tw-btn tw-btn--ghost">Ghost</button>
-        <button type="button" class="tw-btn tw-btn--danger">Danger</button>
-        <button type="button" class="tw-btn tw-btn--primary" disabled>Disabled</button>
-        <button type="button" class="tw-btn tw-btn--sm">Small</button>
+        <button type="button" class="tw-btn tw-btn--primary">{{ t('ds.button.primary') }}</button>
+        <button type="button" class="tw-btn">{{ t('ds.button.secondary') }}</button>
+        <button type="button" class="tw-btn tw-btn--ghost">{{ t('ds.button.ghost') }}</button>
+        <button type="button" class="tw-btn tw-btn--danger">{{ t('ds.button.danger') }}</button>
+        <button type="button" class="tw-btn tw-btn--primary" disabled>{{ t('ds.button.disabled') }}</button>
+        <button type="button" class="tw-btn tw-btn--sm">{{ t('ds.button.small') }}</button>
       </div>
     </section>
 
     <section class="tw-card">
-      <div class="tw-card__header"><h2>Badges</h2></div>
+      <div class="tw-card__header"><h2>{{ t('ds.badges') }}</h2></div>
       <div class="tw-card__body row">
-        <span class="tw-badge tw-badge--critical">Critical</span>
-        <span class="tw-badge tw-badge--high">High</span>
-        <span class="tw-badge tw-badge--medium">Medium</span>
-        <span class="tw-badge tw-badge--low">Low</span>
-        <span class="tw-badge tw-badge--success">False positive</span>
-        <span class="tw-badge tw-badge--brand">Agent</span>
-        <span class="tw-badge">Needs review</span>
+        <span class="tw-badge tw-badge--critical">{{ t('severity.critical') }}</span>
+        <span class="tw-badge tw-badge--high">{{ t('severity.high') }}</span>
+        <span class="tw-badge tw-badge--medium">{{ t('severity.medium') }}</span>
+        <span class="tw-badge tw-badge--low">{{ t('severity.low') }}</span>
+        <span class="tw-badge tw-badge--success">{{ t('verdict.falsePositive') }}</span>
+        <span class="tw-badge tw-badge--brand">{{ t('ds.badge.agent') }}</span>
+        <span class="tw-badge">{{ t('verdict.needsReview') }}</span>
       </div>
     </section>
 
     <section class="tw-card">
       <div class="tw-card__header">
-        <h2>Table</h2>
-        <span class="tw-badge">Sample data</span>
+        <h2>{{ t('ds.table') }}</h2>
+        <span class="tw-badge">{{ t('ds.sampleData') }}</span>
       </div>
       <div class="tw-table-wrap">
         <table class="tw-table">
           <thead>
             <tr>
-              <th scope="col">Finding</th>
-              <th scope="col">Location</th>
-              <th scope="col">Severity</th>
-              <th scope="col">Verdict</th>
-              <th scope="col" class="tw-num">Confidence</th>
+              <th scope="col">{{ t('ds.col.finding') }}</th>
+              <th scope="col">{{ t('ds.col.location') }}</th>
+              <th scope="col">{{ t('ds.col.severity') }}</th>
+              <th scope="col">{{ t('ds.col.verdict') }}</th>
+              <th scope="col" class="tw-num">{{ t('ds.col.confidence') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -113,11 +110,11 @@ import { Logo } from '../logo';
                 </td>
                 <td>
                   <span class="tw-badge" [class]="'tw-badge--' + finding.severity">
-                    {{ finding.severityLabel }}
+                    {{ t(finding.severityLabel) }}
                   </span>
                 </td>
                 <td>
-                  <span class="tw-badge" [class]="finding.verdictClass">{{ finding.verdict }}</span>
+                  <span class="tw-badge" [class]="finding.verdictClass">{{ t(finding.verdict) }}</span>
                 </td>
                 <td class="tw-num">{{ finding.confidence }}</td>
               </tr>
@@ -183,59 +180,67 @@ import { Logo } from '../logo';
   `,
 })
 export class DesignSystemPage {
-  protected readonly swatches = [
-    { name: 'Brand (ink)', token: '--tw-brand' },
-    { name: 'Brand soft', token: '--tw-brand-soft' },
-    { name: 'Accent (amber)', token: '--tw-accent' },
-    { name: 'Background', token: '--tw-bg' },
-    { name: 'Surface', token: '--tw-surface' },
-    { name: 'Surface 2', token: '--tw-surface-2' },
-    { name: 'Border', token: '--tw-border-strong' },
-    { name: 'Text', token: '--tw-text' },
-    { name: 'Text muted', token: '--tw-text-muted' },
-    { name: 'Critical', token: '--tw-critical' },
-    { name: 'High', token: '--tw-high' },
-    { name: 'Medium', token: '--tw-medium' },
-    { name: 'Low', token: '--tw-low' },
-    { name: 'Success', token: '--tw-success' },
+  protected readonly t = inject(I18n).t;
+
+  protected readonly swatches: { name: MessageKey; token: string }[] = [
+    { name: 'ds.colour.brand', token: '--tw-brand' },
+    { name: 'ds.colour.brandSoft', token: '--tw-brand-soft' },
+    { name: 'ds.colour.accent', token: '--tw-accent' },
+    { name: 'ds.colour.background', token: '--tw-bg' },
+    { name: 'ds.colour.surface', token: '--tw-surface' },
+    { name: 'ds.colour.surface2', token: '--tw-surface-2' },
+    { name: 'ds.colour.border', token: '--tw-border-strong' },
+    { name: 'ds.colour.text', token: '--tw-text' },
+    { name: 'ds.colour.textMuted', token: '--tw-text-muted' },
+    { name: 'severity.critical', token: '--tw-critical' },
+    { name: 'severity.high', token: '--tw-high' },
+    { name: 'severity.medium', token: '--tw-medium' },
+    { name: 'severity.low', token: '--tw-low' },
+    { name: 'ds.colour.success', token: '--tw-success' },
   ];
 
-  protected readonly findings = [
-    {
-      title: 'SQL injection',
-      location: 'UserRepository.java:88',
-      severity: 'critical',
-      severityLabel: 'Critical',
-      verdict: 'True positive',
-      verdictClass: 'tw-badge--critical',
-      confidence: '94%',
-    },
-    {
-      title: 'Path traversal',
-      location: 'FileController.java:41',
-      severity: 'high',
-      severityLabel: 'High',
-      verdict: 'Needs review',
-      verdictClass: '',
-      confidence: '58%',
-    },
-    {
-      title: 'Weak hash (MD5)',
-      location: 'ChecksumUtil.java:17',
-      severity: 'medium',
-      severityLabel: 'Medium',
-      verdict: 'False positive',
-      verdictClass: 'tw-badge--success',
-      confidence: '91%',
-    },
-    {
-      title: 'Verbose error message',
-      location: 'ErrorHandler.java:23',
-      severity: 'low',
-      severityLabel: 'Low',
-      verdict: 'True positive',
-      verdictClass: 'tw-badge--critical',
-      confidence: '77%',
-    },
+  // Invented sample findings. The titles are technical terms and stay in English.
+  protected readonly findings: Finding[] = [
+    sample('SQL injection', 'UserRepository.java:88', 'critical', 'verdict.truePositive', '94%'),
+    sample('Path traversal', 'FileController.java:41', 'high', 'verdict.needsReview', '58%'),
+    sample('Weak hash (MD5)', 'ChecksumUtil.java:17', 'medium', 'verdict.falsePositive', '91%'),
+    sample('Verbose error message', 'ErrorHandler.java:23', 'low', 'verdict.truePositive', '77%'),
   ];
+}
+
+type Severity = 'critical' | 'high' | 'medium' | 'low';
+type Verdict = 'verdict.truePositive' | 'verdict.falsePositive' | 'verdict.needsReview';
+
+interface Finding {
+  title: string;
+  location: string;
+  severity: Severity;
+  severityLabel: MessageKey;
+  verdict: Verdict;
+  verdictClass: string;
+  confidence: string;
+}
+
+const VERDICT_CLASSES: Record<Verdict, string> = {
+  'verdict.truePositive': 'tw-badge--critical',
+  'verdict.falsePositive': 'tw-badge--success',
+  'verdict.needsReview': '',
+};
+
+function sample(
+  title: string,
+  location: string,
+  severity: Severity,
+  verdict: Verdict,
+  confidence: string,
+): Finding {
+  return {
+    title,
+    location,
+    severity,
+    severityLabel: `severity.${severity}`,
+    verdict,
+    verdictClass: VERDICT_CLASSES[verdict],
+    confidence,
+  };
 }

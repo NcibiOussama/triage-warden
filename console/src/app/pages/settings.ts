@@ -1,0 +1,231 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
+
+import { MessageKey, en } from '../i18n/en';
+import { I18n, LANGUAGES, Lang } from '../i18n/i18n';
+import { THEMES, Theme, ThemeService } from '../theme';
+
+type Kind = 'OPENAI_COMPATIBLE' | 'ANTHROPIC';
+
+/** A provider as the server returns it. There is no key in it, by design. */
+interface Provider {
+  id: string;
+  name: string;
+  kind: Kind;
+  baseUrl: string;
+  model: string;
+  hasApiKey: boolean;
+  apiKeyLast4: string | null;
+  isDefault: boolean;
+}
+
+interface Form {
+  /** null while adding a new provider. */
+  id: string | null;
+  editedName: string;
+  name: string;
+  kind: Kind;
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+}
+
+interface Preset {
+  name: string;
+  kind: Kind;
+  baseUrl: string;
+}
+
+/** Known services, to save typing. The model is left to the user: names change often. */
+const PRESETS: readonly Preset[] = [
+  { name: 'Groq', kind: 'OPENAI_COMPATIBLE', baseUrl: 'https://api.groq.com/openai/v1' },
+  { name: 'OpenRouter', kind: 'OPENAI_COMPATIBLE', baseUrl: 'https://openrouter.ai/api/v1' },
+  {
+    name: 'Google Gemini',
+    kind: 'OPENAI_COMPATIBLE',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+  },
+  { name: 'Hugging Face', kind: 'OPENAI_COMPATIBLE', baseUrl: 'https://router.huggingface.co/v1' },
+  { name: 'Anthropic', kind: 'ANTHROPIC', baseUrl: 'https://api.anthropic.com' },
+];
+
+const KINDS: readonly Kind[] = ['OPENAI_COMPATIBLE', 'ANTHROPIC'];
+const API = '/api/settings/llm-providers';
+
+@Component({
+  selector: 'app-settings-page',
+  templateUrl: './settings.html',
+  styleUrl: './settings.css',
+})
+export class SettingsPage {
+  private readonly http = inject(HttpClient);
+
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly themes = inject(ThemeService);
+
+  protected readonly languages = LANGUAGES;
+  protected readonly themeChoices = THEMES;
+  protected readonly kinds = KINDS;
+  protected readonly presets = PRESETS;
+
+  protected readonly providers = signal<Provider[]>([]);
+  protected readonly loadState = signal<'loading' | 'loaded' | 'failed'>('loading');
+  protected readonly form = signal<Form | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly formError = signal<MessageKey | null>(null);
+  protected readonly listError = signal<MessageKey | null>(null);
+  protected readonly confirmingDelete = signal<string | null>(null);
+
+  constructor() {
+    this.reload();
+  }
+
+  protected setLanguage(value: string): void {
+    const language = LANGUAGES.find((candidate) => candidate.code === value);
+    if (language) {
+      this.i18n.lang.set(language.code as Lang);
+    }
+  }
+
+  protected setTheme(value: string): void {
+    const theme = THEMES.find((candidate) => candidate === value);
+    if (theme) {
+      this.themes.theme.set(theme as Theme);
+    }
+  }
+
+  protected themeLabel(theme: Theme): MessageKey {
+    return `settings.theme.${theme}`;
+  }
+
+  protected kindLabel(kind: Kind): MessageKey {
+    return `settings.llm.kind.${kind}`;
+  }
+
+  protected startAdding(): void {
+    this.formError.set(null);
+    this.form.set({
+      id: null,
+      editedName: '',
+      name: '',
+      kind: 'OPENAI_COMPATIBLE',
+      baseUrl: '',
+      model: '',
+      apiKey: '',
+    });
+  }
+
+  protected startEditing(provider: Provider): void {
+    this.formError.set(null);
+    this.form.set({
+      id: provider.id,
+      editedName: provider.name,
+      name: provider.name,
+      kind: provider.kind,
+      baseUrl: provider.baseUrl,
+      model: provider.model,
+      // Always empty: the saved key is never sent to the browser.
+      apiKey: '',
+    });
+  }
+
+  protected closeForm(): void {
+    this.form.set(null);
+    this.formError.set(null);
+  }
+
+  protected applyPreset(name: string): void {
+    const preset = PRESETS.find((candidate) => candidate.name === name);
+    if (preset) {
+      this.patch({ name: preset.name, kind: preset.kind, baseUrl: preset.baseUrl });
+    }
+  }
+
+  protected patch(change: Partial<Form>): void {
+    this.form.update((form) => (form ? { ...form, ...change } : form));
+  }
+
+  protected setKind(value: string): void {
+    const kind = KINDS.find((candidate) => candidate === value);
+    if (kind) {
+      this.patch({ kind });
+    }
+  }
+
+  protected save(event: Event): void {
+    event.preventDefault();
+    const form = this.form();
+    if (!form || this.saving()) {
+      return;
+    }
+    if (!form.name.trim() || !form.baseUrl.trim() || !form.model.trim()) {
+      this.formError.set('settings.error.required');
+      return;
+    }
+    const body = {
+      name: form.name,
+      kind: form.kind,
+      baseUrl: form.baseUrl,
+      model: form.model,
+      apiKey: form.apiKey,
+    };
+    const request = form.id
+      ? this.http.put<Provider>(`${API}/${form.id}`, body)
+      : this.http.post<Provider>(API, body);
+    this.saving.set(true);
+    this.formError.set(null);
+    request.subscribe({
+      next: () => {
+        this.saving.set(false);
+        // Closing the form also drops the typed key from memory.
+        this.closeForm();
+        this.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.formError.set(errorKey(error));
+      },
+    });
+  }
+
+  protected makeDefault(provider: Provider): void {
+    this.listError.set(null);
+    this.http.post(`${API}/${provider.id}/default`, null).subscribe({
+      next: () => this.reload(),
+      error: (error: HttpErrorResponse) => this.listError.set(errorKey(error)),
+    });
+  }
+
+  protected remove(provider: Provider): void {
+    this.listError.set(null);
+    this.confirmingDelete.set(null);
+    this.http.delete(`${API}/${provider.id}`).subscribe({
+      next: () => this.reload(),
+      error: (error: HttpErrorResponse) => {
+        this.listError.set(errorKey(error));
+        this.reload();
+      },
+    });
+  }
+
+  private reload(): void {
+    this.http.get<Provider[]>(API).subscribe({
+      next: (providers) => {
+        this.providers.set(providers);
+        this.loadState.set('loaded');
+      },
+      error: () => this.loadState.set('failed'),
+    });
+  }
+}
+
+/** Turns a server error code into a translation key, with a safe fallback. */
+function errorKey(error: HttpErrorResponse): MessageKey {
+  const body: unknown = error.error;
+  const code =
+    typeof body === 'object' && body !== null && 'code' in body ? String(body.code) : '';
+  const key = `settings.error.${code}`;
+  // The code comes from the network: use it only if it is one of our own keys.
+  return key in en ? (key as MessageKey) : 'settings.error.generic';
+}

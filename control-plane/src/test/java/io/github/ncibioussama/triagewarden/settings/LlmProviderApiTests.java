@@ -1,0 +1,177 @@
+package io.github.ncibioussama.triagewarden.settings;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+
+/** Tests the settings API through real HTTP calls, as the console uses it. */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+class LlmProviderApiTests {
+
+	private static final String KEY = "gsk_test_key_that_is_secret_9f3a";
+
+	@TestConfiguration
+	static class NoNetwork {
+
+		@Bean
+		@Primary
+		HostResolver fakeHostResolver() {
+			return new FakeHostResolver();
+		}
+	}
+
+	@Value("${local.server.port}")
+	private int port;
+
+	@Autowired
+	private LlmProviderRepository repository;
+
+	@Autowired
+	private SecretCipher cipher;
+
+	private final HttpClient http = HttpClient.newHttpClient();
+
+	@BeforeEach
+	void emptyTheTable() {
+		repository.deleteAll();
+	}
+
+	@Test
+	void storesTheKeyEncryptedAndNeverReturnsIt() throws Exception {
+		HttpResponse<String> created = send("POST", "", provider("Groq", "https://api.groq.com/openai/v1", KEY));
+
+		assertThat(created.statusCode()).isEqualTo(201);
+		assertThat(created.body()).doesNotContain(KEY).contains("\"apiKeyLast4\":\"9f3a\"")
+			.contains("\"hasApiKey\":true");
+		assertThat(send("GET", "", null).body()).doesNotContain(KEY).doesNotContain("iphertext");
+
+		LlmProvider stored = repository.findAll().get(0);
+		assertThat(stored.getApiKeyCiphertext()).doesNotContain(KEY);
+		assertThat(cipher.decrypt(stored.getApiKeyCiphertext())).isEqualTo(KEY);
+	}
+
+	@Test
+	void doesNotHintAtAShortKey() throws Exception {
+		HttpResponse<String> created = send("POST", "", provider("Tiny", "https://example.com/v1", "abc123"));
+
+		assertThat(created.body()).contains("\"hasApiKey\":true").contains("\"apiKeyLast4\":null");
+	}
+
+	@Test
+	void acceptsAProviderWithoutAKey() throws Exception {
+		HttpResponse<String> created = send("POST", "", provider("Ollama", "http://ollama.test:11434/v1", ""));
+
+		assertThat(created.statusCode()).isEqualTo(201);
+		assertThat(created.body()).contains("\"hasApiKey\":false");
+	}
+
+	@Test
+	void refusesAnInsideAddress() throws Exception {
+		HttpResponse<String> response = send("POST", "", provider("Evil", "https://db.internal.test/v1", KEY));
+
+		assertThat(response.statusCode()).isEqualTo(400);
+		assertThat(response.body()).contains("\"code\":\"base_url_private_address\"");
+		assertThat(repository.count()).isZero();
+	}
+
+	@Test
+	void keepsTheKeyOnAChangeThatDoesNotTouchTheAddress() throws Exception {
+		String id = id(send("POST", "", provider("Groq", "https://api.groq.com/openai/v1", KEY)));
+
+		HttpResponse<String> updated = send("PUT", "/" + id,
+				provider("Groq fast", "https://api.groq.com/openai/v1", ""));
+
+		assertThat(updated.statusCode()).isEqualTo(200);
+		assertThat(updated.body()).contains("\"name\":\"Groq fast\"").contains("\"apiKeyLast4\":\"9f3a\"");
+		assertThat(cipher.decrypt(repository.findAll().get(0).getApiKeyCiphertext())).isEqualTo(KEY);
+	}
+
+	@Test
+	void refusesToSendAStoredKeyToANewAddress() throws Exception {
+		String id = id(send("POST", "", provider("Groq", "https://api.groq.com/openai/v1", KEY)));
+
+		HttpResponse<String> moved = send("PUT", "/" + id, provider("Groq", "https://attacker.test/v1", ""));
+
+		assertThat(moved.statusCode()).isEqualTo(400);
+		assertThat(moved.body()).contains("\"code\":\"api_key_required_on_address_change\"");
+		assertThat(repository.findAll().get(0).getBaseUrl()).isEqualTo("https://api.groq.com/openai/v1");
+	}
+
+	@Test
+	void refusesTwoProvidersWithTheSameName() throws Exception {
+		send("POST", "", provider("Groq", "https://api.groq.com/openai/v1", KEY));
+
+		HttpResponse<String> second = send("POST", "", provider("groq", "https://example.com/v1", KEY));
+
+		assertThat(second.statusCode()).isEqualTo(409);
+		assertThat(second.body()).contains("\"code\":\"name_taken\"");
+	}
+
+	@Test
+	void keepsExactlyOneDefaultProvider() throws Exception {
+		String first = id(send("POST", "", provider("First", "https://one.example.com/v1", KEY)));
+		String second = id(send("POST", "", provider("Second", "https://two.example.com/v1", KEY)));
+		assertThat(defaultName()).isEqualTo("First");
+
+		send("POST", "/" + second + "/default", null);
+		assertThat(defaultName()).isEqualTo("Second");
+
+		assertThat(send("DELETE", "/" + second, null).statusCode()).isEqualTo(204);
+		assertThat(defaultName()).isEqualTo("First");
+		assertThat(send("DELETE", "/" + first, null).statusCode()).isEqualTo(204);
+		assertThat(send("DELETE", "/" + first, null).statusCode()).isEqualTo(404);
+	}
+
+	@Test
+	void refusesAnIncompleteRequest() throws Exception {
+		HttpResponse<String> response = send("POST", "", provider("", "https://example.com/v1", KEY));
+
+		assertThat(response.statusCode()).isEqualTo(400);
+		assertThat(response.body()).doesNotContain(KEY);
+	}
+
+	private String defaultName() {
+		return repository.findAll().stream().filter(LlmProvider::isDefault).map(LlmProvider::getName).reduce((a, b) -> {
+			throw new AssertionError("more than one default provider");
+		}).orElse(null);
+	}
+
+	private static String provider(String name, String baseUrl, String apiKey) {
+		return """
+				{"name":"%s","kind":"OPENAI_COMPATIBLE","baseUrl":"%s","model":"test-model","apiKey":"%s"}"""
+			.formatted(name, baseUrl, apiKey);
+	}
+
+	private static String id(HttpResponse<String> response) {
+		Matcher matcher = Pattern.compile("\"id\":\"([0-9a-f-]{36})\"").matcher(response.body());
+		assertThat(matcher.find()).as("an id in %s", response.body()).isTrue();
+		return matcher.group(1);
+	}
+
+	private HttpResponse<String> send(String method, String path, String json) throws IOException, InterruptedException {
+		HttpRequest.BodyPublisher body = json == null ? HttpRequest.BodyPublishers.noBody()
+				: HttpRequest.BodyPublishers.ofString(json);
+		HttpRequest request = HttpRequest
+			.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/settings/llm-providers" + path))
+			.header("Content-Type", "application/json")
+			.method(method, body)
+			.build();
+		return http.send(request, HttpResponse.BodyHandlers.ofString());
+	}
+}

@@ -1,5 +1,8 @@
 name: triage-warden
 
+# Secrets come from a local .env file that Git ignores.
+# First run: copy .env.example to .env and fill it in (see README.md).
+
 # Settings shared by every service: no extra Linux capabilities, no way to
 # gain privileges, and a read-only file system.
 x-hardening: &hardening
@@ -10,8 +13,32 @@ x-hardening: &hardening
   restart: unless-stopped
 
 services:
-  # Only the control plane can reach the agent runtime: it is on the
-  # "backend" network only and publishes no port.
+  # Only the control plane can reach the database: it is on the "backend"
+  # network only and publishes no port.
+  database:
+    image: postgres:17-alpine
+    read_only: true
+    cap_drop: [ALL]
+    # The few capabilities the PostgreSQL start script needs to hand its data
+    # folder to the "postgres" user and switch to that user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp, /var/run/postgresql]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: triagewarden
+      POSTGRES_USER: triagewarden
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+    volumes:
+      - database-data:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "triagewarden", "-d", "triagewarden"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Only the control plane can reach the agent runtime too.
   agent-runtime:
     <<: *hardening
     build: ./agent-runtime
@@ -27,16 +54,23 @@ services:
     build: ./control-plane
     environment:
       AGENT_RUNTIME_URL: http://agent-runtime:8000
+      DATABASE_URL: jdbc:postgresql://database:5432/triagewarden
+      DATABASE_USER: triagewarden
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      TRIAGEWARDEN_SECRETS_KEY: ${TRIAGEWARDEN_SECRETS_KEY:?Copy .env.example to .env and set TRIAGEWARDEN_SECRETS_KEY}
+      TRIAGEWARDEN_LLM_ALLOWED_INSECURE_HOSTS: ${TRIAGEWARDEN_LLM_ALLOWED_INSECURE_HOSTS:-}
     networks: [frontend, backend]
     depends_on:
       agent-runtime:
+        condition: service_healthy
+      database:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
       interval: 10s
       timeout: 3s
       retries: 10
-      start_period: 20s
+      start_period: 30s
 
   # The only service a browser can reach, and only from this machine.
   console:
@@ -47,6 +81,9 @@ services:
     depends_on:
       control-plane:
         condition: service_healthy
+
+volumes:
+  database-data:
 
 networks:
   frontend:

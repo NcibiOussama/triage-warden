@@ -1,15 +1,21 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+
+import { MessageKey } from '../i18n/en';
+import { I18n } from '../i18n/i18n';
 
 interface Step {
-  title: string;
-  detail: string;
+  title: MessageKey;
+  detail: MessageKey;
+  text: MessageKey;
   owner: 'agent' | 'plane';
-  explanation: string;
 }
 
 const BOX_HEIGHT = 56;
 const ROW = 88;
 const TOP = 16;
+
+/** Who does each of the six steps. Their texts are how.step1 to how.step6. */
+const STEP_OWNERS: readonly Step['owner'][] = ['agent', 'plane', 'plane', 'plane', 'plane', 'agent'];
 
 /**
  * Explains, with a diagram, how one tool request of the agent is checked.
@@ -22,28 +28,23 @@ const TOP = 16;
   template: `
     <header class="head">
       <div class="title">
-        <h1>How it works</h1>
-        <span class="tw-badge tw-badge--brand">Planned: roadmap step 5</span>
+        <h1>{{ t('how.title') }}</h1>
+        <span class="tw-badge tw-badge--brand">{{ t('how.planned') }}</span>
       </div>
-      <p class="tw-muted">
-        The agent never touches a file or a repository itself. It asks, and the control plane
-        decides. This is the path of one request.
-      </p>
+      <p class="tw-muted">{{ t('how.intro') }}</p>
     </header>
 
     <section class="tw-card">
       <div class="tw-card__header">
-        <h2>One tool request</h2>
+        <h2>{{ t('how.cardTitle') }}</h2>
         <div class="legend">
-          <span><i class="key key--agent"></i>Agent runtime (Python)</span>
-          <span><i class="key key--plane"></i>Control plane (Spring)</span>
+          <span><i class="key key--agent"></i>{{ t('how.legendAgent') }}</span>
+          <span><i class="key key--plane"></i>{{ t('how.legendPlane') }}</span>
         </div>
       </div>
       <div class="tw-card__body layout">
         <svg viewBox="0 0 500 544" role="img" aria-labelledby="flow-title">
-          <title id="flow-title">
-            Diagram of the six steps of a tool request. The steps are listed next to it.
-          </title>
+          <title id="flow-title">{{ t('how.diagramTitle') }}</title>
           <defs>
             <marker
               id="flow-arrow"
@@ -68,8 +69,8 @@ const TOP = 16;
               [attr.height]="boxHeight"
               rx="8"
             />
-            <text class="label" x="136" [attr.y]="top(i) + 23">{{ i + 1 }}. {{ step.title }}</text>
-            <text class="sub" x="136" [attr.y]="top(i) + 42">{{ step.detail }}</text>
+            <text class="label" x="136" [attr.y]="top(i) + 23">{{ i + 1 }}. {{ t(step.title) }}</text>
+            <text class="sub" x="136" [attr.y]="top(i) + 42">{{ t(step.detail) }}</text>
             @if (!last) {
               <line
                 class="arrow"
@@ -98,15 +99,15 @@ const TOP = 16;
             [attr.height]="boxHeight"
             rx="8"
           />
-          <text class="label" x="394" [attr.y]="top(2) + 23">If not allowed</text>
-          <text class="sub" x="394" [attr.y]="top(2) + 42">blocked, or a human decides</text>
+          <text class="label" x="394" [attr.y]="top(2) + 23">{{ t('how.refused.title') }}</text>
+          <text class="sub" x="394" [attr.y]="top(2) + 42">{{ t('how.refused.detail') }}</text>
         </svg>
 
         <ol>
           @for (step of steps; track step.title) {
             <li>
-              <strong>{{ step.title }}.</strong>
-              {{ step.explanation }}
+              <strong>{{ t(step.title) }}.</strong>
+              {{ t(step.text) }}
             </li>
           }
         </ol>
@@ -226,47 +227,14 @@ const TOP = 16;
 export class HowItWorksPage {
   protected readonly boxHeight = BOX_HEIGHT;
 
-  protected readonly steps: Step[] = [
-    {
-      title: 'Agent asks for a tool',
-      detail: 'example: read a file',
-      owner: 'agent',
-      explanation:
-        'The model wants to read a file, search the code or run a test. It cannot do it itself: it sends a request.',
-    },
-    {
-      title: 'Gateway receives it',
-      detail: 'the only door to the tools',
-      owner: 'plane',
-      explanation: 'Every request arrives at one place, so nothing can go around the checks.',
-    },
-    {
-      title: 'Policy check',
-      detail: 'is this tool allowed?',
-      owner: 'plane',
-      explanation:
-        'The policy of the project says which tools and which paths are allowed. A refused request is blocked. A sensitive one waits for a human.',
-    },
-    {
-      title: 'Sandbox runs the tool',
-      detail: 'container with no network',
-      owner: 'plane',
-      explanation:
-        'The tool runs in a locked container, away from secrets and from the internet.',
-    },
-    {
-      title: 'Audit record saved',
-      detail: 'who, what, when, result',
-      owner: 'plane',
-      explanation: 'Each action is written down, so a human can review what the agent did.',
-    },
-    {
-      title: 'Result goes back',
-      detail: 'agent continues its loop',
-      owner: 'agent',
-      explanation: 'The agent reads the result and decides its next step, or gives its verdict.',
-    },
-  ];
+  protected readonly t = inject(I18n).t;
+
+  protected readonly steps: Step[] = STEP_OWNERS.map((owner, index) => ({
+    title: `how.step${index + 1}.title` as MessageKey,
+    detail: `how.step${index + 1}.detail` as MessageKey,
+    text: `how.step${index + 1}.text` as MessageKey,
+    owner,
+  }));
 
   protected top(index: number): number {
     return TOP + index * ROW;
