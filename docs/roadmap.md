@@ -77,6 +77,7 @@ Agent security tests (Q10), by OWASP LLM risk:
 | # | Item | Done when |
 |---|---|---|
 | A1 | **Login.** Keycloak, hosted by us: email and password, Google, Microsoft and GitHub login, two-factor authentication. The browser holds only a protected session cookie; tokens stay on the server. | A user can sign up, log in, log out and enable two-factor authentication. No page or API works without a session. |
+| | *Status of A1 (2026-12-02): done for email and password: sign-up, login, logout of both sessions, 401 on every API without a session, PKCE, CSRF, password policy, lockout after wrong passwords. Still to do: Google, Microsoft and GitHub login (each needs an app registered with them), two-factor authentication turned on in the account page, email verification and password reset (need an email sender), and a Keycloak theme in our colours.* | |
 | A2 | **Organisations and roles.** Each client is an organisation with its own users, invitations and roles: owner, admin, reviewer, viewer. | An owner can invite a colleague and choose their role. Each role sees only what it may. |
 | A3 | **Isolation in the database.** Every row carries its organisation, and PostgreSQL row-level security refuses rows of another organisation, even if our code has a bug. | Automatic tests, run on every pull request, try to read, change and delete organisation A's data as organisation B, and all fail. |
 | A4 | **Encryption per organisation.** Each organisation has its own key for its source code and API keys. | A database copy is unreadable without the keys. Deleting an organisation's key makes its data unreadable. |
@@ -188,7 +189,7 @@ These are yours, and some need an accountant or a lawyer.
 
 ## Known gaps today
 
-- No login and no organisations (Phase A).
+- No organisations yet (Phase A2); login works with email and password only.
 - One model measured so far: Groq `openai/gpt-oss-120b`.
 - The first triage after a start once failed with `provider_unreachable`; the
   cause is now logged but not yet found.

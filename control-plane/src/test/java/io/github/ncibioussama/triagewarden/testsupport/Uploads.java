@@ -3,8 +3,6 @@ package io.github.ncibioussama.triagewarden.testsupport;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -16,8 +14,6 @@ import java.util.zip.ZipOutputStream;
 public final class Uploads {
 
 	private static final String BOUNDARY = "----triagewarden-test-boundary";
-
-	private static final HttpClient HTTP = HttpClient.newHttpClient();
 
 	private Uploads() {
 	}
@@ -39,27 +35,16 @@ public final class Uploads {
 	}
 
 	/** Uploads a report to POST /api/scans. {@code source} may be null. */
-	public static HttpResponse<String> upload(int port, String fileName, String sarif, byte[] source) {
+	public static HttpResponse<String> upload(TestSession session, String fileName, String sarif, byte[] source) {
 		ByteArrayOutputStream body = new ByteArrayOutputStream();
 		part(body, "file", fileName, sarif.getBytes(StandardCharsets.UTF_8));
 		if (source != null) {
 			part(body, "source", "source.zip", source);
 		}
 		body.writeBytes(("--" + BOUNDARY + "--\r\n").getBytes(StandardCharsets.UTF_8));
-		HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/scans"))
+		return session.send(session.request("/api/scans")
 			.header("Content-Type", "multipart/form-data; boundary=" + BOUNDARY)
-			.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
-			.build();
-		try {
-			return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
-		}
-		catch (IOException ex) {
-			throw new UncheckedIOException(ex);
-		}
-		catch (InterruptedException ex) {
-			Thread.currentThread().interrupt();
-			throw new IllegalStateException(ex);
-		}
+			.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())));
 	}
 
 	private static void part(ByteArrayOutputStream body, String name, String fileName, byte[] content) {

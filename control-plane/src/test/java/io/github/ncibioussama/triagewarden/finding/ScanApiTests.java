@@ -3,8 +3,6 @@ package io.github.ncibioussama.triagewarden.finding;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -16,13 +14,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 
+import io.github.ncibioussama.triagewarden.testsupport.PlatformTest;
+import io.github.ncibioussama.triagewarden.testsupport.TestSession;
 import io.github.ncibioussama.triagewarden.testsupport.Uploads;
 
 /** Tests the scan API through real HTTP calls, as the console uses it. */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@PlatformTest
 class ScanApiTests {
 
 	private static final String BOUNDARY = "----triagewarden-test-boundary";
@@ -36,7 +34,11 @@ class ScanApiTests {
 	@Autowired
 	private FindingRepository findings;
 
-	private final HttpClient http = HttpClient.newHttpClient();
+
+	/** Logged in through Keycloak as the usual test account. */
+	private TestSession session() {
+		return TestSession.owner(port);
+	}
 
 	@BeforeEach
 	void emptyTheTables() {
@@ -132,7 +134,7 @@ class ScanApiTests {
 		byte[] archive = Uploads.zip(Map.of("project/src/main/java/com/example/UserRepository.java",
 				"class UserRepository {}", "project/src/main/java/com/example/Unrelated.java", "class Unrelated {}"));
 
-		HttpResponse<String> created = Uploads.upload(port, "semgrep.sarif", sample(), archive);
+		HttpResponse<String> created = Uploads.upload(session(), "semgrep.sarif", sample(), archive);
 
 		assertThat(created.statusCode()).isEqualTo(201);
 		assertThat(created.body()).contains("\"sourceFiles\":1");
@@ -146,7 +148,7 @@ class ScanApiTests {
 
 	@Test
 	void savesNothingWhenTheSourceIsNotAZip() throws Exception {
-		HttpResponse<String> response = Uploads.upload(port, "semgrep.sarif", sample(),
+		HttpResponse<String> response = Uploads.upload(session(), "semgrep.sarif", sample(),
 				"not a zip".getBytes(StandardCharsets.UTF_8));
 
 		assertThat(response.statusCode()).isEqualTo(400);
@@ -158,7 +160,7 @@ class ScanApiTests {
 	@Test
 	void deletesTheSourceFilesWithTheirScan() throws Exception {
 		byte[] archive = Uploads.zip(Map.of("src/main/java/com/example/UserRepository.java", "class A {}"));
-		String id = id(Uploads.upload(port, "semgrep.sarif", sample(), archive));
+		String id = id(Uploads.upload(session(), "semgrep.sarif", sample(), archive));
 
 		send("DELETE", "/" + id);
 
@@ -168,12 +170,9 @@ class ScanApiTests {
 	@Test
 	void logsWhatTheImportRead() throws Exception {
 		byte[] archive = Uploads.zip(Map.of("src/main/java/com/example/UserRepository.java", "class A {}"));
-		String id = id(Uploads.upload(port, "semgrep.sarif", sample(), archive));
+		String id = id(Uploads.upload(session(), "semgrep.sarif", sample(), archive));
 
-		String log = HttpClient.newHttpClient()
-			.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/scans/" + id + "/activity"))
-				.build(), HttpResponse.BodyHandlers.ofString())
-			.body();
+		String log = get("/" + id + "/activity").body();
 
 		assertThat(log).contains("\"code\":\"import.parsed\"", "\"file\":\"semgrep.sarif\"", "\"total\":5",
 				"\"code\":\"import.source\"", "\"kept\":1", "\"wanted\":4");
@@ -184,7 +183,7 @@ class ScanApiTests {
 
 	@Test
 	void leavesNoLogWhenAnImportIsRefused() throws Exception {
-		Uploads.upload(port, "semgrep.sarif", sample(), "not a zip".getBytes(StandardCharsets.UTF_8));
+		Uploads.upload(session(), "semgrep.sarif", sample(), "not a zip".getBytes(StandardCharsets.UTF_8));
 
 		assertThat(jdbc.queryForObject("select count(*) from activity_event", Integer.class)).isZero();
 	}
@@ -232,11 +231,9 @@ class ScanApiTests {
 		String body = "--" + BOUNDARY + "\r\n" + "Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName
 				+ "\"\r\n" + "Content-Type: application/octet-stream\r\n\r\n" + content + "\r\n--" + BOUNDARY
 				+ "--\r\n";
-		HttpRequest request = HttpRequest.newBuilder(uri(""))
+		return session().send(session().request("/api/scans")
 			.header("Content-Type", "multipart/form-data; boundary=" + BOUNDARY)
-			.POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
-			.build();
-		return http.send(request, HttpResponse.BodyHandlers.ofString());
+			.POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)));
 	}
 
 	private HttpResponse<String> get(String path) throws IOException, InterruptedException {
@@ -244,13 +241,7 @@ class ScanApiTests {
 	}
 
 	private HttpResponse<String> send(String method, String path) throws IOException, InterruptedException {
-		HttpRequest request = HttpRequest.newBuilder(uri(path))
-			.method(method, HttpRequest.BodyPublishers.noBody())
-			.build();
-		return http.send(request, HttpResponse.BodyHandlers.ofString());
-	}
-
-	private URI uri(String path) {
-		return URI.create("http://127.0.0.1:" + port + "/api/scans" + path);
+		return session().send(session().request("/api/scans" + path)
+			.method(method, HttpRequest.BodyPublishers.noBody()));
 	}
 }

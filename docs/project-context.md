@@ -57,7 +57,8 @@ These are the owner's preferences. Follow them.
 | Client keys | Clients may also bring their own keys, several, for any supported provider | 2026-12-01 |
 | Client data | Isolated per client; platform admins never see code or findings | 2026-12-01 |
 | Stack | Angular console, Spring Boot control plane (modular monolith), Python AI service | 2026-12-01 |
-| Login (proposed) | Keycloak hosted by us; email, Google, Microsoft, GitHub; session cookie in the browser, tokens on the server | 2026-12-01 |
+| Login | Keycloak hosted by us, behind the same address as the console (`/auth`). Spring is the only OpenID Connect client ("backend for frontend"): authorization code with PKCE, tokens kept in the server session, the browser holds only an HttpOnly SameSite=Lax cookie plus a CSRF cookie. Email and password first; Google, Microsoft and GitHub later | 2026-12-02 |
+| Tests with login | API tests start a real Keycloak and a real PostgreSQL with Testcontainers and log in through the Keycloak form; H2 removed | 2026-12-02 |
 | Theme scans | Clients can scan for a whole list or one item: OWASP Top 10, OWASP Top 10 for LLM Applications, OWASP API Security Top 10, CWE Top 25, and others | 2026-12-02 |
 | DAST | ZAP reports are imported and linked to code as leads for the agent; we do not attack client sites ourselves at first | 2026-12-02 |
 | Testing | Unit, integration, contract, end-to-end, performance, DAST and agent security tests, automated in the pipeline (roadmap Phase Q) | 2026-12-02 |
@@ -114,7 +115,15 @@ Browser ──> console (Angular + nginx, the only published port, 127.0.0.1:420
   for the back end.
 - **Pipeline:** Gitleaks, Semgrep, Trivy, Hadolint, SBOM, Dependabot with a
   7-day wait and no major updates of Node and TypeScript.
-- **Not done yet:** login, organisations, row-level security (roadmap Phase A).
+- **Login:** every `/api` address needs a session and answers 401 without
+  one (never a redirect). The browser never sees a token. Changes need the
+  CSRF header. Sign-out ends the Spring session and the Keycloak session.
+  The password policy is 12 to 128 characters, not the email, not one of
+  the last 3; Keycloak locks an account after repeated wrong passwords.
+  nginx never forwards the Keycloak admin pages (`/auth/admin/` is 404).
+  `/internal` (the LLM gateway) stays outside the login: nginx does not
+  forward it and the gateway checks its own session token.
+- **Not done yet:** organisations, row-level security (roadmap Phase A).
 
 ## 6. The AI, in simple words
 
@@ -175,12 +184,21 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 - **Owner's machine:** Windows 11, Docker Desktop, Git with the GitHub
   credential manager. The GitHub CLI (`gh`) is not installed: pull requests
   are created and merged with the GitHub REST API and the stored credential.
-- **Run the stack:** copy `.env.example` to `.env`, fill the two secrets, then
+- **Run the stack:** copy `.env.example` to `.env`, fill the secrets, then
   `docker compose up --build --wait`. Console on http://localhost:4200.
+  Create the local account with `sh scripts/create-dev-user.sh`
+  (`dev@triage-warden.test`, password `TRIAGEWARDEN_DEV_USER_PASSWORD`).
 - **Run the tests in Docker:**
   - Spring: `eclipse-temurin:25-jdk-alpine`, `sh ./mvnw -B -ntp verify`
     (local Java tests fail on this Windows machine because of the short
-    `TRAVEL~1` temp path).
+    `TRAVEL~1` temp path). The tests start PostgreSQL and Keycloak
+    containers, so mount the repository root (for `keycloak/realm`) and
+    the Docker socket:
+    `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/repo" -v tw-m2:/root/.m2
+    -v //var/run/docker.sock:/var/run/docker.sock
+    -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal
+    -e TESTCONTAINERS_RYUK_DISABLED=true -w /repo/control-plane
+    eclipse-temurin:25-jdk-alpine sh ./mvnw -B -ntp verify`.
   - Angular: `node:24-alpine`, `npm ci --ignore-scripts`, then
     `npx ng test --watch=false` (local Node 24.14 is too old for Angular 22).
   - Python: `python:3.12-slim`,
@@ -208,6 +226,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-01 | Closed source, hosted only, international, Claude tokens with a fee plus client keys |
 | 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
 | 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
+| 2026-12-02 | Phase A started. A1 login: Keycloak 26 behind `/auth`, Spring as the OpenID Connect client (PKCE, server-side tokens, session and CSRF cookies), sign-in page in the console, sign-out ends both sessions. Sign-out answers JSON with the Keycloak address because the console posts it with the CSRF header. Tests log in for real (Testcontainers) |
 
 ## 11. Words used in this project
 

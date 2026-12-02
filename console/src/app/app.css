@@ -93,6 +93,42 @@ nav a.active:focus-visible {
     var(--tw-focus-ring);
 }
 
+/* Who is logged in, under the navigation. */
+.user {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tw-space-3);
+  padding: var(--tw-space-4) var(--tw-space-2) 0;
+  border-top: 1px solid var(--tw-border);
+}
+
+.user__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.user__name,
+.user__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user__name {
+  font-size: var(--tw-text-sm);
+  font-weight: 600;
+}
+
+.user__email {
+  color: var(--tw-text-muted);
+  font-size: var(--tw-text-xs);
+}
+
+.user .tw-btn {
+  align-self: flex-start;
+}
+
 main {
   padding: var(--tw-space-8);
 }
@@ -126,6 +162,17 @@ main:focus {
 
   nav a.last {
     margin: 0 0 0 auto;
+  }
+
+  .user {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    padding: var(--tw-space-3) 0 0;
+  }
+
+  .user .tw-btn {
+    margin-left: auto;
   }
 
   main {
