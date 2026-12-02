@@ -42,6 +42,10 @@ class TriageService {
 
 	private final AuditLog audit;
 
+	/** Off only in tests that are not about the levels. */
+	@org.springframework.beans.factory.annotation.Value("${triagewarden.qualification.enforce:true}")
+	private boolean enforceLevels = true;
+
 	TriageService(Findings findings, LlmProviders providers, LlmGateway gateway, AgentRuntime agentRuntime,
 			TriageResultRepository results, ActivityLog activity, AuditLog audit) {
 		this.audit = audit;
@@ -96,6 +100,9 @@ class TriageService {
 	private TriageView run(FindingSnapshot finding, String language, ChosenProvider chosen) {
 		UUID findingId = finding.id();
 		LlmProviderAccess provider = chosen != null ? chosen.access() : defaultProvider();
+		// The benchmark and the qualifications measure models: only a client's
+		// own triage is held to the level of its provider.
+		String modelLevel = chosen != null ? null : allowedLevel(provider);
 		UUID providerOrganisation = chosen != null ? chosen.organisationId()
 				: io.github.ncibioussama.triagewarden.organisation.OrganisationContext.current().orElseThrow();
 		// A quick refusal with a clear message; the gateway checks each call again,
@@ -134,12 +141,32 @@ class TriageService {
 		activity.record(finding.scanId(), findingId, Level.INFO, "triage.context",
 				java.util.Map.of("kind", contextKind, "lines", contextLines));
 		result.record(verdict, confidence, reason, provider.name(), provider.model(), contextKind, contextLines,
-				Instant.now());
+				Instant.now(), modelLevel);
 		return results.save(result).view();
 	}
 
 	List<TriageView> ofScan(UUID scanId) {
 		return results.findByScanId(scanId).stream().map(TriageResult::view).toList();
+	}
+
+	/**
+	 * The level of the provider, when it may triage: never a BLOCKED one, and
+	 * one below the bar (ALLOWED) or not measured only after an admin accepted
+	 * the risk.
+	 */
+	private String allowedLevel(LlmProviderAccess provider) {
+		LlmProviders.Standing standing = providers.standing(provider.id())
+			.orElse(new LlmProviders.Standing("UNMEASURED", false));
+		if (!enforceLevels) {
+			return standing.level();
+		}
+		if ("BLOCKED".equals(standing.level())) {
+			throw new TriageException(HttpStatus.CONFLICT, "model_blocked");
+		}
+		if (!"RECOMMENDED".equals(standing.level()) && !standing.warningAccepted()) {
+			throw new TriageException(HttpStatus.CONFLICT, "model_unconfirmed");
+		}
+		return standing.level();
 	}
 
 	private LlmProviderAccess defaultProvider() {

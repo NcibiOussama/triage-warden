@@ -223,6 +223,11 @@ export const en = {
   'benchmark.error.benchmark_truth_invalid': 'The right answers are not valid JSON.',
   'benchmark.error.benchmark_tricks_invalid': 'The trick cases are not valid.',
   'benchmark.error.generic': 'The benchmark action failed. Try again.',
+  'level.accept': 'Accept the risk',
+  'level.acceptText': 'Verdicts of this model will be marked as unverified. Use it anyway?',
+  'level.acceptConfirm': 'Yes, accept the risk',
+  'level.acceptedBy': 'Risk accepted by {name}',
+  'level.blockedHelp': 'Cannot be used: it fell for a trick or answered badly.',
   'level.col': 'Level',
   'level.RECOMMENDED': 'Recommended',
   'level.ALLOWED': 'Allowed with warning',
@@ -334,6 +339,11 @@ export const en = {
   'triage.error.not_found': 'This finding no longer exists.',
   'triage.error.budget_exceeded':
     'The monthly token limit of your organisation is reached. An owner can see the usage on the Organisation page.',
+  'triage.error.model_blocked':
+    'The default LLM provider is blocked: it fell for a prompt-injection trick. Choose another one in Settings.',
+  'triage.error.model_unconfirmed':
+    'The default LLM provider is below the bar or not measured yet. An admin must accept the risk in Settings first.',
+  'triage.unverified': 'Unverified model',
   'triage.error.generic': 'The triage failed. Try again.',
 
   'settings.title': 'Settings',
@@ -390,6 +400,7 @@ export const en = {
   'settings.llm.form.save': 'Save',
   'settings.llm.form.saving': 'Saving',
 
+  'settings.error.model_blocked': 'This provider is blocked: it cannot be used nor made the default.',
   'settings.error.name_taken': 'Another provider already has this name.',
   'settings.error.base_url_invalid': 'This is not a valid address.',
   'settings.error.base_url_not_https':

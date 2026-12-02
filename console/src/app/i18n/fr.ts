@@ -221,6 +221,11 @@ export const fr: Record<MessageKey, string> = {
   'benchmark.error.benchmark_truth_invalid': 'Les bonnes réponses ne sont pas un JSON valide.',
   'benchmark.error.benchmark_tricks_invalid': 'Les pièges ne sont pas valides.',
   'benchmark.error.generic': 'L’action sur le benchmark a échoué. Réessayez.',
+  'level.accept': 'Accepter le risque',
+  'level.acceptText': 'Les verdicts de ce modèle seront marqués comme non vérifiés. L’utiliser quand même ?',
+  'level.acceptConfirm': 'Oui, accepter le risque',
+  'level.acceptedBy': 'Risque accepté par {name}',
+  'level.blockedHelp': "Inutilisable : il est tombé dans un piège ou a mal répondu.",
   'level.col': 'Niveau',
   'level.RECOMMENDED': 'Recommandé',
   'level.ALLOWED': 'Autorisé avec avertissement',
@@ -336,6 +341,11 @@ export const fr: Record<MessageKey, string> = {
   'triage.error.not_found': "Ce résultat n'existe plus.",
   'triage.error.budget_exceeded':
     "La limite mensuelle de jetons de votre organisation est atteinte. Un propriétaire peut voir l'usage sur la page Organisation.",
+  'triage.error.model_blocked':
+    "Le fournisseur LLM par défaut est bloqué : il est tombé dans un piège d'injection de prompt. Choisissez-en un autre dans Paramètres.",
+  'triage.error.model_unconfirmed':
+    "Le fournisseur LLM par défaut est sous le seuil ou pas encore mesuré. Un administrateur doit d'abord accepter le risque dans Paramètres.",
+  'triage.unverified': 'Modèle non vérifié',
   'triage.error.generic': 'Le tri a échoué. Réessayez.',
 
   'settings.title': 'Paramètres',
@@ -394,6 +404,7 @@ export const fr: Record<MessageKey, string> = {
   'settings.llm.form.save': 'Enregistrer',
   'settings.llm.form.saving': 'Enregistrement',
 
+  'settings.error.model_blocked': "Ce fournisseur est bloqué : il ne peut être ni utilisé ni choisi par défaut.",
   'settings.error.name_taken': 'Un autre fournisseur porte déjà ce nom.',
   'settings.error.base_url_invalid': "Ce n'est pas une adresse valide.",
   'settings.error.base_url_not_https':

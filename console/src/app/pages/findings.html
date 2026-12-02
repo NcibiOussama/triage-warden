@@ -144,6 +144,9 @@
                             <span class="tw-muted small">
                               {{ t('triage.confidence', { confidence: verdict.confidence }) }}
                             </span>
+                            @if (verdict.modelLevel && verdict.modelLevel !== 'RECOMMENDED') {
+                              <span class="tw-badge tw-badge--medium unverified">{{ t('triage.unverified') }}</span>
+                            }
                           </div>
                           <!-- Written by a model: shown as plain text, never as HTML. -->
                           <p class="reason">{{ verdict.reason }}</p>

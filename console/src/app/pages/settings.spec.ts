@@ -307,4 +307,28 @@ describe('SettingsPage', () => {
 
     expect(element.querySelector('td.level')!.textContent).toContain('the platform benchmark is not ready');
   });
+
+  it('lets an admin accept the risk of a provider below the bar, after a confirmation', async () => {
+    await loaded([{ ...GROQ, level: 'ALLOWED', qualificationStatus: 'DONE', qualification: null, qualificationError: null }]);
+
+    button('Accept the risk').click();
+    await fixture.whenStable();
+    expect(element.querySelector('td.level')!.textContent).toContain('marked as unverified');
+    button('Yes, accept the risk').click();
+    http.expectOne({ method: 'POST', url: `${API}/${GROQ.id}/accept-warning` }).flush({});
+    await loaded([{ ...GROQ, level: 'ALLOWED', qualificationStatus: 'DONE', qualification: null,
+      qualificationError: null, warningAcceptedBy: 'ada@example.test' }]);
+
+    expect(element.querySelector('td.level')!.textContent).toContain('Risk accepted by ada@example.test');
+  });
+
+  it('offers no way to use a blocked provider', async () => {
+    await loaded([{ ...GROQ, isDefault: false, level: 'BLOCKED', qualificationStatus: 'DONE', qualification: null,
+      qualificationError: null }]);
+
+    expect(element.querySelector('td.level')!.textContent).toContain('Cannot be used');
+    const labels = Array.from(element.querySelectorAll('button')).map((b) => b.textContent!.trim());
+    expect(labels).not.toContain('Accept the risk');
+    expect(labels).not.toContain('Make default');
+  });
 });

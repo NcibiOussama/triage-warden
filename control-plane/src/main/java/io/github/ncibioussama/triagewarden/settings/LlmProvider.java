@@ -123,6 +123,25 @@ class LlmProvider {
 	@Column(name = "qualified_at")
 	private Instant qualifiedAt;
 
+	@Column(name = "warning_accepted_by")
+	private String warningAcceptedBy;
+
+	@Column(name = "warning_accepted_at")
+	private Instant warningAcceptedAt;
+
+	String getWarningAcceptedBy() {
+		return warningAcceptedBy;
+	}
+
+	Instant getWarningAcceptedAt() {
+		return warningAcceptedAt;
+	}
+
+	void acceptWarning(String by, Instant at) {
+		this.warningAcceptedBy = by;
+		this.warningAcceptedAt = at;
+	}
+
 	String getLevel() {
 		return level;
 	}
@@ -150,6 +169,9 @@ class LlmProvider {
 		this.qualification = null;
 		this.qualificationError = null;
 		this.qualifiedAt = null;
+		// The risk accepted was for the old key, model or address.
+		this.warningAcceptedBy = null;
+		this.warningAcceptedAt = null;
 	}
 
 	void qualifying() {

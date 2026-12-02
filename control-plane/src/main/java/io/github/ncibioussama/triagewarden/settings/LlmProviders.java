@@ -34,6 +34,16 @@ public interface LlmProviders {
 	record QualificationWanted(UUID organisationId, UUID providerId) {
 	}
 
+	/**
+	 * What a provider may do: its level (RECOMMENDED, ALLOWED, BLOCKED,
+	 * UNMEASURED) and whether an admin accepted the risk of using it below
+	 * the bar.
+	 */
+	record Standing(String level, boolean warningAccepted) {
+	}
+
+	Optional<Standing> standing(UUID providerId);
+
 	/** The qualification of a provider of the current organisation started. */
 	void qualificationStarted(UUID providerId);
 

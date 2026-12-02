@@ -44,6 +44,8 @@ interface Triage {
   model: string;
   contextKind: string;
   contextLines: number;
+  /** The level of the model at the time; anything but RECOMMENDED is an unverified model. */
+  modelLevel?: string | null;
   /** The newest review of this verdict by a person, or null. */
   review: Review | null;
 }
