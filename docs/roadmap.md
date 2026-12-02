@@ -81,6 +81,7 @@ Agent security tests (Q10), by OWASP LLM risk:
 | | *Status of A2 (2026-12-02): done: organisations, the four roles checked on every API request, invitations by link, role changes, remove and leave, several organisations per user. Still to do: send invitations by email (needs an email sender), transfer and delete an organisation (with F4).* | |
 | A2 | **Organisations and roles.** Each client is an organisation with its own users, invitations and roles: owner, admin, reviewer, viewer. | An owner can invite a colleague and choose their role. Each role sees only what it may. |
 | A3 | **Isolation in the database.** Every row carries its organisation, and PostgreSQL row-level security refuses rows of another organisation, even if our code has a bug. | Automatic tests, run on every pull request, try to read, change and delete organisation A's data as organisation B, and all fail. |
+| | *Status of A3 (2026-12-02): done. Row-level security on scan, finding, source_file, triage_result, activity_event and llm_provider; limited application user; isolation tests and a guard test for new tables run on every pull request.* | |
 | A4 | **Encryption per organisation.** Each organisation has its own key for its source code and API keys. | A database copy is unreadable without the keys. Deleting an organisation's key makes its data unreadable. |
 | A5 | **Audit trail.** Who did what and when: logins, imports, triages, settings, LLM calls. Records can be added, never changed. | An owner sees the audit of their organisation; nobody can edit it. |
 | A6 | **Platform admin console.** Organisations, plans, usage and health. No access to client content. Admin actions are audited too. | An admin can suspend an organisation but cannot open its findings or code. |
@@ -190,9 +191,8 @@ These are yours, and some need an accountant or a lawyer.
 
 ## Known gaps today
 
-- Reports, findings and providers are not yet tied to an organisation
-  (Phase A3): every organisation sees the same data. Login works with email
-  and password only.
+- Login works with email and password only; no email sender yet (invitations
+  are links to copy).
 - One model measured so far: Groq `openai/gpt-oss-120b`.
 - The first triage after a start once failed with `provider_unreachable`; the
   cause is now logged but not yet found.

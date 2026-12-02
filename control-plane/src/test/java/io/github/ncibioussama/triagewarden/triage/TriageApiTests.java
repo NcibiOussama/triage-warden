@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
+import io.github.ncibioussama.triagewarden.organisation.OrganisationContext;
 import io.github.ncibioussama.triagewarden.testsupport.PlatformTest;
 import io.github.ncibioussama.triagewarden.testsupport.TestSession;
 
@@ -95,10 +97,19 @@ class TriageApiTests {
 
 	private String findingId;
 
+	/** The test itself reads the database as the owner's organisation (row-level security). */
+	private OrganisationContext.Scope asOwner;
+
+	@AfterEach
+	void leaveTheOwnersOrganisation() {
+		asOwner.close();
+	}
+
 	private String scanId;
 
 	@BeforeEach
 	void aCleanDatabaseWithOneReport() throws Exception {
+		asOwner = OrganisationContext.enter(session().organisationId());
 		jdbc.update("delete from scan");
 		jdbc.update("delete from llm_provider");
 		agent.lastRequest = null;

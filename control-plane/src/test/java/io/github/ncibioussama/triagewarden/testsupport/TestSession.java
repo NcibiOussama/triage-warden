@@ -13,6 +13,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -147,6 +148,18 @@ public final class TestSession {
 		// The first API call sets the CSRF cookie.
 		session.send(session.request("/api/me").GET());
 		return session;
+	}
+
+	private static final Pattern CURRENT_ORGANISATION = Pattern
+		.compile("\"organisation\":\\{\"id\":\"([0-9a-f-]{36})\"");
+
+	/** The organisation this user works in now, from /api/me. */
+	public UUID organisationId() {
+		Matcher matcher = CURRENT_ORGANISATION.matcher(send(request("/api/me").GET()).body());
+		if (!matcher.find()) {
+			throw new IllegalStateException("This user has no organisation");
+		}
+		return UUID.fromString(matcher.group(1));
 	}
 
 	/** The email this browser logged in with; null if it did not. */

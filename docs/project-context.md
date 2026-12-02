@@ -60,6 +60,7 @@ These are the owner's preferences. Follow them.
 | Login | Keycloak hosted by us, behind the same address as the console (`/auth`). Spring is the only OpenID Connect client ("backend for frontend"): authorization code with PKCE, tokens kept in the server session, the browser holds only an HttpOnly SameSite=Lax cookie plus a CSRF cookie. Email and password first; Google, Microsoft and GitHub later | 2026-12-02 |
 | Organisations and roles | Every user works in an organisation. Roles: owner > admin > reviewer > viewer, each with the rights of the ones below. The role is read from the database on every API request (never cached in the session), so a change counts at once. An organisation always keeps one owner. A user may be in up to 10 organisations and chooses the current one | 2026-12-02 |
 | Invitations | A link, not an email (no email sender yet): 32 random bytes, only the SHA-256 kept, 7 days, one use, only for the invited email. The secret is after `#` in the link so it never reaches a server log, and it travels in request bodies | 2026-12-02 |
+| Data isolation | PostgreSQL row-level security on every table of client data (`organisation_id`, filled in by PostgreSQL from the connection, never by our code). The application connects as a limited user `triagewarden_app` (no superuser, no BYPASSRLS, owns nothing); migrations run as the owner. Each connection taken from the pool gets `app.organisation_id` of the current request; none set means no row. Compound foreign keys keep a child row in the organisation of its parent | 2026-12-02 |
 | Tests with login | API tests start a real Keycloak and a real PostgreSQL with Testcontainers and log in through the Keycloak form; H2 removed | 2026-12-02 |
 | Theme scans | Clients can scan for a whole list or one item: OWASP Top 10, OWASP Top 10 for LLM Applications, OWASP API Security Top 10, CWE Top 25, and others | 2026-12-02 |
 | DAST | ZAP reports are imported and linked to code as leads for the agent; we do not attack client sites ourselves at first | 2026-12-02 |
@@ -132,9 +133,17 @@ Browser ──> console (Angular + nginx, the only published port, 127.0.0.1:420
   refusal is a 403 with a code: `no_organisation`, `forbidden` or `csrf`.
   Members are looked up inside the current organisation only, so an id from
   another organisation is "not found".
-- **Not done yet:** reports and providers do not belong to an organisation
-  yet, so every organisation sees the same data; row-level security comes
-  with it (roadmap A3).
+- **Isolation in the database:** every table of client data has
+  `organisation_id` and a forced row-level security policy. The application
+  runs as `triagewarden_app`, which cannot bypass it, and refuses to start
+  if its user could. The organisation comes from the request (user) or from
+  the LLM session token (agent runtime). Tests in the pipeline try, as
+  company B, to read, change, delete and write company A's data through the
+  API and directly in SQL; a guard test fails if a new table of client data
+  lacks the column or the policy. The tables of the platform itself
+  (`organisation`, `membership`, `invitation`) have no policy: the code
+  scopes them, and the platform admin console (A6) will need care there.
+- **Not done yet:** encryption per organisation (A4), audit trail (A5).
 
 ## 6. The AI, in simple words
 
@@ -200,7 +209,8 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
   Create the local account with `sh scripts/create-dev-user.sh`
   (`dev@triage-warden.test`, password `TRIAGEWARDEN_DEV_USER_PASSWORD`).
 - **Run the tests in Docker:**
-  - Spring: `eclipse-temurin:25-jdk-alpine`, `sh ./mvnw -B -ntp verify`
+  - Spring (two database users since A3: `TRIAGEWARDEN_DB_APP_PASSWORD` in `.env`):
+    `eclipse-temurin:25-jdk-alpine`, `sh ./mvnw -B -ntp verify`
     (local Java tests fail on this Windows machine because of the short
     `TRAVEL~1` temp path). The tests start PostgreSQL and Keycloak
     containers, so mount the repository root (for `keycloak/realm`) and
@@ -237,6 +247,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-01 | Closed source, hosted only, international, Claude tokens with a fee plus client keys |
 | 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
 | 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
+| 2026-12-02 | A3 isolation: row-level security, limited database user, organisation carried in LLM sessions, 12 isolation tests. Data from before organisations goes to the oldest organisation |
 | 2026-12-02 | A2 organisations and roles: create an organisation on first login, invite by link, change roles, remove and leave; console pages for onboarding, invitations and the organisation; buttons hidden by role (the server checks anyway) |
 | 2026-12-02 | Phase A started. A1 login: Keycloak 26 behind `/auth`, Spring as the OpenID Connect client (PKCE, server-side tokens, session and CSRF cookies), sign-in page in the console, sign-out ends both sessions. Sign-out answers JSON with the Keycloak address because the console posts it with the CSRF header. Tests log in for real (Testcontainers) |
 

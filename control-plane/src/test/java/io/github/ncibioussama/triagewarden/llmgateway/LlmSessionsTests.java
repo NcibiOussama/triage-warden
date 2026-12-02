@@ -10,6 +10,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.ncibioussama.triagewarden.organisation.OrganisationContext;
+
 class LlmSessionsTests {
 
 	private final MovableClock clock = new MovableClock();
@@ -22,8 +24,13 @@ class LlmSessionsTests {
 
 	private final UUID finding = UUID.randomUUID();
 
+	private final UUID organisation = UUID.randomUUID();
+
+	/** A session is opened while a request works for an organisation. */
 	private String open() {
-		return sessions.openSession(provider, scan, finding);
+		try (OrganisationContext.Scope scope = OrganisationContext.enter(organisation)) {
+			return sessions.openSession(provider, scan, finding);
+		}
 	}
 
 	private java.util.Optional<UUID> providerOf(String token) {
@@ -38,10 +45,16 @@ class LlmSessionsTests {
 	}
 
 	@Test
-	void remembersWhichReportAndFindingTheSessionServes() {
+	void remembersWhichOrganisationReportAndFindingTheSessionServes() {
 		String token = open();
 
-		assertThat(sessions.use(token)).contains(new LlmSessions.SessionInfo(provider, scan, finding));
+		assertThat(sessions.use(token)).contains(new LlmSessions.SessionInfo(organisation, provider, scan, finding));
+	}
+
+	@Test
+	void refusesToOpenASessionOutsideAnOrganisation() {
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> sessions.openSession(provider, scan, finding))
+			.isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
