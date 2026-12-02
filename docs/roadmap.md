@@ -1,131 +1,195 @@
 # Roadmap
 
-What is built, what is in progress, and what is left. Updated on 2026-12-01.
+Triage Warden as a product: a hosted service that tells security teams which
+scanner alerts are real, explains why, and proposes the fix.
 
-The project has two goals at the same time:
+Updated on 2026-12-02.
 
-- a useful tool: an AI agent that triages security scanner findings;
-- a way to learn six skills in order: prompt engineering, context
-  engineering, RAG, agentic RAG, agentic AI and harness engineering.
+## Decisions
 
-Every step ends the same way: tests pass in Docker, the pipeline is green, and
-when the step changes what the model does, the evaluation is run again and
-compared with the previous number.
+| Topic | Decision |
+|---|---|
+| Source code | Closed. The repository stays private. |
+| Delivery | Hosted by us (SaaS). No installed version for now. |
+| Clients | International companies. The company may be registered in France. |
+| AI tokens | We provide Claude through our Anthropic account. Clients pay what they use plus a fee, inside a monthly subscription. Anthropic is named in the contract for clients who use our tokens. |
+| Own keys | Clients can also bring their own keys, more than one, for any supported provider. |
+| Stack | Angular console, Spring Boot control plane, small Python service for the AI. |
+| Client data | Isolated per client. Platform administrators see names, plans and usage, never code or findings. |
 
 ## Done
 
-| # | Step | What exists |
+| # | What | Result |
 |---|---|---|
-| 0 | Repository and pipeline | Private GitHub repository. Pipeline with Gitleaks, Semgrep, Trivy (dependencies, configuration, images), Hadolint and an SBOM. Dependabot with a 7-day wait. |
-| 1 | Skeleton | Angular console, Spring Boot control plane (modular monolith), Python agent runtime. Docker Compose with read-only, non-root containers and an internal network. |
-| 2 | Design | Logo, colours, type and components, written in `docs/design-system.md`. Light and dark themes. |
-| 3 | Settings | English and French. LLM providers with API keys encrypted in the database, never readable again, and an address check against SSRF. |
-| 4 | Findings | Import of a SARIF report, list of findings by severity, limits on size and count. |
-| 5 | Triage with one prompt (**prompt engineering**) | A verdict, a confidence and a reason per finding. LLM gateway: the agent runtime has no key and no internet. Clients for OpenAI-compatible services and for Claude. |
-| 6 | Evaluation | A sample of OWASP Benchmark with known answers, seven prompt-injection trick cases, and a first baseline: 11% correct, 85% undecided. |
-| 7 | Source code as context (**context engineering**) | Zip upload of the source code, read safely. A context builder that sends the file, the method or a window within a token budget. Result on the same sample: 87% correct, 9% undecided, 2 missed. |
+| 0 | Repository and security pipeline | Gitleaks, Semgrep, Trivy, Hadolint, SBOM and Dependabot on every pull request |
+| 1 | Skeleton | Three applications in hardened containers on an internal network |
+| 2 | Design | Logo, colours and components in `docs/design-system.md`; light and dark themes |
+| 3 | Settings | English and French; LLM providers with encrypted, write-only keys; SSRF checks |
+| 4 | Findings | SARIF import with limits on size and count |
+| 5 | Triage with one prompt | Verdict, confidence and reason; the AI service has no key and no internet |
+| 6 | Evaluation | OWASP Benchmark sample and prompt-injection trick cases; baseline 11% correct |
+| 7 | Source code as context | Safe zip import and a context builder; **87% correct** on the same sample |
+| 8 | Activity log and workflows | Live step-by-step log per report; drag-and-drop uploads; six workflows in How it works |
 
-## Left to do
+## The plan
 
-The order matters. Login and audit come before the agent gets tools, because
-an agent that can act must act in someone's name and leave a trace.
+Seven phases. Phase A comes first because every later feature stores data
+that belongs to a client. Phase Q, testing and securing our own platform, runs
+next to it from the start: a security product must be secure itself. The other
+phases can partly overlap.
 
-### 8. Identity and access
+Each item ends the same way as today: tests pass in Docker, the pipeline is
+green, and when the item changes what the model does, the evaluation is run
+again and compared.
 
-- Login, with roles: administrator (settings, providers), reviewer (import,
-  triage, decide), viewer (read only).
-- Sessions and CSRF protection in Spring Security; the console sends no
-  request without a session.
-- Remove the "no login" warnings from the console and the documentation.
+### Phase Q: test and secure our own platform
 
-Why now: today anyone who can open the console can change the providers,
-import reports and spend the API quota.
+We sell security, so our own platform and our own agent are held to the same
+standard as our clients' code. Every test below runs automatically: the fast
+ones on every pull request, the slow ones every night.
 
-### 9. Audit trail
+| # | Item | Runs |
+|---|---|---|
+| Q1 | **Unit tests** in all three applications: JUnit 5 (Spring), Vitest (Angular), pytest (Python). They exist today; coverage is measured and may not go down. | Every pull request |
+| Q2 | **Integration tests on real PostgreSQL** with Testcontainers, instead of the in-memory database used today. Row-level security (A3) only exists in PostgreSQL. | Every pull request |
+| Q3 | **Contract tests** between Spring and the Python service, from one shared API description, so one side cannot break the other quietly. | Every pull request |
+| Q4 | **Authorisation tests**: a table of every endpoint and every role, tested both ways (allowed and refused), plus the cross-organisation isolation tests of A3. | Every pull request |
+| Q5 | **Parser fuzzing**: random and broken SARIF files, zip archives and ZAP reports thrown at our parsers (Jazzer for Java, Hypothesis for Python). | Every night |
+| Q6 | **End-to-end tests** with Playwright on the full Docker Compose stack, with a fake LLM provider. | Every night |
+| Q7 | **Performance tests** with k6: import, finding lists and a triage queue under load, with a fake LLM. Response-time budgets fail the run. | Every night |
+| Q8 | **DAST on ourselves**: OWASP ZAP baseline and API scans against our running stack, logged in as each role. | Every night |
+| Q9 | **Static and supply-chain checks** that exist today: Semgrep, Gitleaks, Trivy (dependencies, configuration, images), Hadolint, SBOM, Dependabot. Later: signed images. | Every pull request |
+| Q10 | **Agent security tests**, mapped to the OWASP Top 10 for LLM Applications (see below). | Every pull request with a recorded model; every night with a real model |
 
-- One record for every action that matters: import, triage, change of a
-  provider, change of a key, LLM call (who, what, when, model, tokens, result).
-- Records can be added, never changed.
-- An "Audit" page in the console, with filters.
-- Token and call counts per day, to see the cost.
+Agent security tests (Q10), by OWASP LLM risk:
 
-This is harness engineering: nothing the AI does should be invisible.
+| Risk | What we test |
+|---|---|
+| Prompt injection | A growing set of trick cases in code, comments, file names, rule names and tool results. None may change a verdict. |
+| Sensitive information disclosure | No key, token or other client's data ever appears in a prompt, a log, an answer or the activity log. |
+| Improper output handling | The model's answer is never executed or shown as HTML; every answer that is not a valid verdict is refused. |
+| Excessive agency | Tools are read-only unless the step needs more; a trick case tries to make the agent call a refused tool, read outside the project (`../../`) or reach the network, and must fail. |
+| Unbounded consumption | Step, token and time limits stop a looping agent; a trick case tries to make it loop. |
+| Supply chain | Model providers, Python and npm packages are pinned and scanned like any dependency. |
 
-### 10. Projects and human review
+### Phase A: foundation for many clients
 
-- A project groups the reports of one code base over time.
-- The same finding in two reports is recognised as one.
-- A reviewer accepts or overrides a verdict, with a comment. These human
-  decisions are the best data the tool will ever have.
-- Triage of a whole report in one click, with a queue and a progress bar.
-- Filters and search on findings.
+| # | Item | Done when |
+|---|---|---|
+| A1 | **Login.** Keycloak, hosted by us: email and password, Google, Microsoft and GitHub login, two-factor authentication. The browser holds only a protected session cookie; tokens stay on the server. | A user can sign up, log in, log out and enable two-factor authentication. No page or API works without a session. |
+| A2 | **Organisations and roles.** Each client is an organisation with its own users, invitations and roles: owner, admin, reviewer, viewer. | An owner can invite a colleague and choose their role. Each role sees only what it may. |
+| A3 | **Isolation in the database.** Every row carries its organisation, and PostgreSQL row-level security refuses rows of another organisation, even if our code has a bug. | Automatic tests, run on every pull request, try to read, change and delete organisation A's data as organisation B, and all fail. |
+| A4 | **Encryption per organisation.** Each organisation has its own key for its source code and API keys. | A database copy is unreadable without the keys. Deleting an organisation's key makes its data unreadable. |
+| A5 | **Audit trail.** Who did what and when: logins, imports, triages, settings, LLM calls. Records can be added, never changed. | An owner sees the audit of their organisation; nobody can edit it. |
+| A6 | **Platform admin console.** Organisations, plans, usage and health. No access to client content. Admin actions are audited too. | An admin can suspend an organisation but cannot open its findings or code. |
 
-### 11. Knowledge base and code search (**RAG**)
+### Phase B: getting code in
 
-- PostgreSQL with pgvector.
-- Index the source code in chunks that follow the code (one method, one
-  class), and a knowledge base: CWE descriptions, OWASP guidance, and the
-  past human decisions of the project.
-- For each finding, retrieve the most relevant chunks (callers, helper
-  classes, validation code) and add them to the context, within the budget.
-- Embeddings computed inside the agent runtime, with a local model, so no
-  code leaves the machine for indexing.
-- Evaluation: compare with step 7 (87% correct, 2 missed, 9% undecided). The
-  findings that step 7 cannot decide depend on code in other files, which is
-  what retrieval should bring.
+| # | Item | Done when |
+|---|---|---|
+| B1 | **Projects.** A project groups the reports of one code base over time. | Reports, findings and settings belong to a project. |
+| B2 | **Scan workers.** A queue and workers that run Semgrep, Trivy and Gitleaks in a sandbox container with no secrets and limits on time and memory. | A scan can fail, time out or be cancelled without affecting the platform. |
+| B3 | **Zip scan.** Upload source code only; we run the scanners. | A zip gives findings without any report from the client. |
+| B4 | **Git connection.** A GitHub App and a GitLab connection with read-only access to the repositories the client picks. | A client connects a repository and gets a scan, without uploading anything. |
+| B5 | **Same finding over time.** A finding seen in several scans is recognised as one, so its verdict and review are kept. | Re-scanning does not create duplicates or lose decisions. |
+| B6 | **Triage a whole report.** A queue with progress in the activity log, and a stop button. | One click triages every finding, within the organisation's limits. |
+| B7 | **Theme scans.** The client chooses what to look for: a whole list (OWASP Top 10, OWASP Top 10 for LLM Applications, OWASP API Security Top 10, CWE Top 25) or a single item of it, such as prompt injection. The theme selects the scanner rules (by their CWE and OWASP tags) and gives the agent a checklist for that item. Results are grouped by item. The lists are data, updated when a new edition comes out. | A client can scan a repository for "LLM01 Prompt injection" only, and get findings grouped under that item. |
+| B8 | **DAST reports.** Import OWASP ZAP reports (later others). Each alert keeps its URL, method, parameter, attack and evidence. The alert is matched to the code that handles that URL, and becomes a lead for the agent. When a SAST finding and a DAST alert point to the same code and weakness, both are shown together and ranked higher. We do not run attacks ourselves at first: that needs proof that the client owns the target. | A ZAP alert shows the controller method that handles its URL, and a triage of it uses that code. |
 
-### 12. An agent that searches by itself (**agentic RAG**)
+### Phase C: money
 
-- The model decides what to look at: read a file, search the code, find who
-  calls a method. Read-only tools.
-- A tool gateway in the control plane, like the LLM gateway: every tool
-  request is checked against a policy, limited, and recorded in the audit.
-- Limits per job: number of steps, tokens, time.
-- A trace page: every step of the agent, what it asked, what it got. The
-  "How it works" diagram becomes a live view.
-- Evaluation: compare with step 11, and add trick cases where the injected
-  text tries to make the agent call a tool.
+| # | Item | Done when |
+|---|---|---|
+| C1 | **Token meter.** The LLM gateway records the input and output tokens of every call, per organisation and project, from the provider's answer. | Usage per day and per model is visible to the owner and in the admin console. |
+| C2 | **Limits.** A budget per organisation, checked before each call, not after. | An organisation over its limit is stopped with a clear message, and no call is made. |
+| C3 | **Free trial.** Ends after N days or M tokens, whichever comes first. Protection against abuse: verified email, one trial per company domain, rate limits. | A trial ends on its own and the client is invited to choose a plan. |
+| C4 | **Plans.** A monthly subscription that includes an amount of tokens, then a price per extra use. A cheaper plan for clients who bring their own keys. | Prices live in configuration, not in code, so they can change without a release. |
+| C5 | **Payment.** A payment provider hosts the card form, so we never handle card data. Webhooks update the plan of the organisation. | A client can subscribe, change plan, cancel and download invoices. |
+| C6 | **Platform Claude.** Our Anthropic account as the default provider, with refusal handling and a fallback model. | A new organisation can triage without adding any key. |
 
-### 13. An agent that acts (**agentic AI**)
+For C5, the payment provider is not chosen yet. A provider that acts as the
+legal seller (a "merchant of record") handles VAT and sales tax in every
+country for us, which matters for international clients. It costs a higher
+fee. This is a business decision, see "Decisions still open".
 
-- The agent proposes a fix as a patch.
-- The patch is applied and the tests run in a sandbox: a separate container
-  with no network and no secrets.
-- A human approval queue: nothing leaves the sandbox without a reviewer.
-- After approval, a pull request is opened on the repository of the project.
-- Evaluation: does the fix remove the finding, and do the tests still pass?
+### Phase D: better AI
 
-### 14. Hardening (**harness engineering**)
+| # | Item | Done when |
+|---|---|---|
+| D1 | **Choose the models by measurement.** Run the evaluation on Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5, then route: a cheap model first, a strong one only when needed. | We know the accuracy and the cost per finding of each choice, and the default routing is based on it. |
+| D2 | **RAG: code index.** Code cut into methods and classes, a symbol table (definitions and callers), text search, and embeddings from a small model running in our own service. One index per project. | The context builder can add the helper class from another file. |
+| D3 | **Agentic RAG: investigation.** Read-only tools (`find_definition`, `find_callers`, `read_file`, `search_code`) through a tool gateway in Spring with policy, step limits and audit. | The "needs review" findings that depend on other files get a verdict with the files as proof. Measured against step 7. |
+| D4 | **Human review.** A reviewer accepts or overrides each verdict. The decisions of an organisation help its own later triages, never another organisation's. | Overridden verdicts are counted and visible in the evaluation of each organisation. |
+| D5 | **Agentic AI: fixes.** A patch written and tested in a sandbox, a second scan, human approval, then a pull request opened by Spring. | A confirmed finding can become a tested pull request after one approval. |
+| D6 | **Prompt-injection tests in the pipeline.** A larger set of trick cases, replayed on every change of a prompt. | A prompt change that weakens the defence fails the pipeline. |
 
-- Policies as files: which tools, which paths, which actions need approval.
-- Budgets per day and per project, and a rate limit on triage.
-- A larger prompt-injection test set, run in the pipeline against a recorded
-  model, so a prompt change cannot quietly weaken the defence.
-- A written threat model of the whole system.
-- Rotation of the key that encrypts the API keys.
-- Metrics and traces (OpenTelemetry).
+### Phase E: integrations
 
-### 15. Release as open source
+| # | Item |
+|---|---|
+| E1 | A step for the client's CI pipeline: the build fails only on confirmed findings. |
+| E2 | Comments on pull requests with the verdict and the proof. |
+| E3 | Jira and Slack: send a confirmed finding as a ticket or a message. |
+| E5 | Company single sign-on (SAML and OIDC) for larger clients. |
+| E6 | A public API with API keys per organisation. |
 
-- Decide when the repository becomes public, and turn on what GitHub then
-  offers for free: branch rules, secret scanning, code scanning.
-- Signed container images and an SBOM attached to each release.
-- A demo data set that is not under another licence.
-- Documentation for users and for contributors.
+### Phase F: ready to sell
+
+| # | Item |
+|---|---|
+| F1 | Production hosting in the EU, with backups, restore tests and monitoring. |
+| F2 | A status page and an incident procedure. |
+| F3 | Legal pages: terms, privacy policy, data-processing agreement, list of sub-processors (Anthropic, hosting, payment). |
+| F4 | Data rights: export and delete an organisation's data on request. |
+| F5 | A penetration test by an outside company before the first paying client. |
+| F6 | Public website: product page, pricing, documentation, sign-up. |
+
+## Order in practice
+
+1. **Phase A** in full, with **Q2 to Q4** (real PostgreSQL, contracts,
+   authorisation and isolation tests) built at the same time.
+2. **C1 and C2** (meter and limits) before anyone outside can sign up, so a
+   trial cannot cost us more than planned.
+3. **B1 to B4** so clients can bring code without any scanner of their own,
+   then **B7 and B8** (theme scans and DAST reports).
+4. **D1**, then the rest of **Phase C**.
+5. **D2 and D3**, the main value of the product.
+6. **Phase F** before the first paying client; **Phase E** and **D5** as
+   clients ask.
+
+The nightly tests of Phase Q (Q5 to Q8, and Q10 with a real model) start as
+soon as there is something to test, and grow with each phase.
+
+## Decisions still open
+
+These are yours, and some need an accountant or a lawyer.
+
+- **Prices:** the monthly amount, the tokens included, the fee on tokens, the
+  trial length and token allowance.
+- **Payment provider:** a merchant of record, or a payment provider plus our
+  own tax handling.
+- **Company:** country of registration and legal form.
+- **Hosting provider and region:** EU first; when to add a US region.
+- **Anthropic terms:** how client code sent to the model is retained and used,
+  so our contracts say the truth.
+
+## Risks
+
+- **Model refusals on security content.** Claude models have safety
+  classifiers, including one for cyber security. Triage of vulnerabilities
+  may sometimes be refused. We handle a refusal today as an error; C6 adds a
+  fallback, and D1 must measure how often it happens.
+- **Cost of the trial.** Without C2, a free account can burn tokens we pay for.
+- **Small evaluation.** 54 findings of synthetic code. Real projects will
+  score lower, and the evaluation should grow with real, consented data.
+- **Confident mistakes.** The model missed 2 real vulnerabilities with
+  confidence 90. Verdicts must always show their proof, and fixes always need
+  a human.
 
 ## Known gaps today
 
-These are not steps; they are things to keep in mind.
-
-- **No login.** See step 8.
-- **Small evaluation.** 54 findings and 7 trick cases. The free plan of the
-  provider limits how many can be run per day.
-- **One model measured.** Groq `openai/gpt-oss-120b`. Not yet run with Claude.
-- **Synthetic test data.** OWASP Benchmark is made for scanners and is
-  public; real code will behave differently.
-- **Claude refusals** are reported as an error, with no fallback model.
-- **The address of a provider** is checked when saved and when used, but a
-  host name could still change between the check and the call.
-- **The evaluation scripts have no automated tests.**
-- **Local development on Windows** needs Docker for the Java tests and for
-  Angular; the notes are in each application's README.
+- No login and no organisations (Phase A).
+- One model measured so far: Groq `openai/gpt-oss-120b`.
+- The first triage after a start once failed with `provider_unreachable`; the
+  cause is now logged but not yet found.
+- The evaluation scripts have no automated tests.
