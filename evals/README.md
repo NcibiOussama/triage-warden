@@ -56,6 +56,30 @@ docker run --rm -v "$PWD/evals:/evals" -w /evals python:3.12-slim python prepare
   --source-dir data/BenchmarkJava/src/main/java/org/owasp/benchmark/testcode
 ```
 
+**2b. Java and Python together** (for the model benchmark of the platform).
+OWASP Benchmark Python (GPL-2.0 too, also kept in `evals/data/`) has the same
+format. Get it, scan it, then build one sample from both languages; the Java
+part stays exactly the sample above, so results stay comparable.
+
+```bash
+git clone --depth 1 https://github.com/OWASP-Benchmark/BenchmarkPython.git evals/data/BenchmarkPython
+mkdir -p evals/data/semgrep-out-python
+docker run --rm \
+  -v "$PWD/evals/data/BenchmarkPython/testcode:/src:ro" \
+  -v "$PWD/evals/data/semgrep-out-python:/out" -w /src semgrep/semgrep:1.187.0 \
+  semgrep scan --config p/default --metrics=off --no-git-ignore --sarif-output=/out/benchmark.sarif
+docker run --rm -v "$PWD/evals:/evals" -w /evals python:3.12-slim python -I prepare_dataset.py \
+  --set java data/semgrep-out/benchmark.sarif data/BenchmarkJava/expectedresults-1.2.csv \
+         data/BenchmarkJava/src/main/java/org/owasp/benchmark/testcode \
+  --set python data/semgrep-out-python/benchmark.sarif data/BenchmarkPython/expectedresults-0.1.csv \
+         data/BenchmarkPython/testcode \
+  --out-dir data/sample-java-python
+```
+
+On 2026-12-02 this gave 87 findings: 54 Java and 33 Python, 51 real and 36
+false alarms. Semgrep finds fewer matching issues in the Python code, and some
+Python categories have only one or two cases.
+
 **3. Run the two evaluations.** The container joins the network of the stack
 and talks to the console like a browser does.
 
@@ -105,9 +129,9 @@ the Platform page, section **Model benchmark**, import:
 
 | Field | File |
 |---|---|
-| Scanner report | `evals/data/sample/sample.sarif` |
-| Right answers | `evals/data/sample/truth.json` |
-| Source code | `evals/data/sample/source.zip` |
+| Scanner report | `evals/data/sample-java-python/sample.sarif` |
+| Right answers | `evals/data/sample-java-python/truth.json` |
+| Source code | `evals/data/sample-java-python/source.zip` |
 | Trick cases | `evals/injection_cases.json` |
 
 Then add the candidate models as LLM providers of the "Triage Warden
