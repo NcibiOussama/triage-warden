@@ -20,8 +20,26 @@ class TriageController {
 
 	private final TriageService service;
 
-	TriageController(TriageService service) {
+	private final ReviewService reviews;
+
+	TriageController(TriageService service, ReviewService reviews) {
 		this.service = service;
+		this.reviews = reviews;
+	}
+
+	/** correctVerdict: TRUE_POSITIVE (a real vulnerability) or FALSE_POSITIVE (not one). */
+	record ReviewRequest(Verdict correctVerdict) {
+	}
+
+	@PostMapping("/api/findings/{id}/review")
+	ReviewService.Review review(@PathVariable UUID id, @RequestBody ReviewRequest body) {
+		return reviews.review(id, body.correctVerdict());
+	}
+
+	/** How often each model was right on the reviewed findings of the organisation. */
+	@GetMapping("/api/reviews/accuracy")
+	List<ReviewService.ModelAccuracy> accuracy() {
+		return reviews.accuracy();
 	}
 
 	/** @param language the language of the console, for the reason */
@@ -35,7 +53,9 @@ class TriageController {
 
 	@GetMapping("/api/scans/{scanId}/triage")
 	List<TriageView> ofScan(@PathVariable UUID scanId) {
-		return service.ofScan(scanId);
+		List<TriageView> verdicts = service.ofScan(scanId);
+		Map<UUID, ReviewService.Review> current = reviews.currentReviews(verdicts);
+		return verdicts.stream().map((verdict) -> verdict.withReview(current.get(verdict.findingId()))).toList();
 	}
 
 	@ExceptionHandler(TriageException.class)

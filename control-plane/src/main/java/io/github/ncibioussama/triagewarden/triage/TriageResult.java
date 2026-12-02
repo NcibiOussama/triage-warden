@@ -1,6 +1,7 @@
 package io.github.ncibioussama.triagewarden.triage;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -59,15 +60,21 @@ class TriageResult {
 		this.reason = reason;
 		this.providerName = providerName;
 		this.model = model;
-		this.createdAt = at;
+		this.createdAt = at.truncatedTo(ChronoUnit.MICROS);
 	}
 
 	TriageView view() {
 		return new TriageView(findingId, verdict, confidence, reason, providerName, model, contextKind, contextLines,
-				createdAt);
+				createdAt, null);
 	}
 
+	/** review: the newest review of this verdict, or null when nobody reviewed it yet. */
 	record TriageView(UUID findingId, Verdict verdict, int confidence, String reason, String providerName, String model,
-			String contextKind, int contextLines, Instant createdAt) {
+			String contextKind, int contextLines, Instant createdAt, ReviewService.Review review) {
+
+		TriageView withReview(ReviewService.Review review) {
+			return new TriageView(findingId, verdict, confidence, reason, providerName, model, contextKind,
+					contextLines, createdAt, review);
+		}
 	}
 }
