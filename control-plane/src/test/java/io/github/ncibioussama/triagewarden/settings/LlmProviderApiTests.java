@@ -13,10 +13,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
+import io.github.ncibioussama.triagewarden.organisation.OrganisationCipher;
 import io.github.ncibioussama.triagewarden.organisation.OrganisationContext;
 import io.github.ncibioussama.triagewarden.testsupport.PlatformTest;
 import io.github.ncibioussama.triagewarden.testsupport.TestSession;
@@ -45,7 +47,13 @@ class LlmProviderApiTests {
 	private LlmProviderRepository repository;
 
 	@Autowired
-	private SecretCipher cipher;
+	private OrganisationCipher cipher;
+
+	@Autowired
+	private SecretCipher legacyCipher;
+
+	@Autowired
+	private LegacyApiKeyEncryption legacyEncryption;
 
 
 	/** Logged in through Keycloak as the usual test account. */
@@ -80,6 +88,23 @@ class LlmProviderApiTests {
 		LlmProvider stored = repository.findAll().get(0);
 		assertThat(stored.getApiKeyCiphertext()).doesNotContain(KEY);
 		assertThat(cipher.decrypt(stored.getApiKeyCiphertext())).isEqualTo(KEY);
+	}
+
+	@Test
+	void movesAKeySavedWithTheMasterKeyOnlyToTheOrganisationKey() throws Exception {
+		send("POST", "", provider("Groq", "https://api.groq.com/openai/v1", KEY));
+		LlmProvider stored = repository.findAll().get(0);
+		// As saved before each organisation had its own key.
+		stored.setApiKey(legacyCipher.encrypt(KEY), "9f3a");
+		repository.save(stored);
+		assertThat(providers.defaultProvider().orElseThrow().apiKey()).isEqualTo(KEY);
+
+		legacyEncryption.run(new DefaultApplicationArguments());
+
+		String moved = repository.findAll().get(0).getApiKeyCiphertext();
+		assertThat(moved).startsWith(OrganisationCipher.PREFIX);
+		assertThat(cipher.decrypt(moved)).isEqualTo(KEY);
+		assertThat(providers.defaultProvider().orElseThrow().apiKey()).isEqualTo(KEY);
 	}
 
 	@Test

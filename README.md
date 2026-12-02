@@ -58,8 +58,11 @@ The **Settings** page of the console holds what can be changed:
   service with an OpenAI-compatible API works (Groq, OpenRouter, Gemini,
   Hugging Face, a local Ollama), and so does the Claude API.
 
-API keys are encrypted in the database (AES-256-GCM) with the key from
-`.env`. The console can replace a key but never read it back. A provider
+Each organisation has its own encryption key, itself protected by the
+master key in `.env`. It encrypts the organisation's source code, code
+snippets and API keys (AES-256-GCM). The console can replace an API key but
+never read it back. Keep a copy of `TRIAGEWARDEN_SECRETS_KEY`: without it,
+all of that is unreadable. A provider
 address must be HTTPS and public: this stops the server from being used to
 call its own internal network.
 

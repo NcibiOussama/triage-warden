@@ -14,6 +14,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
+ * The first encryption of the API keys, with the master key only. Since each
+ * organisation has its own key (organisation.OrganisationCipher), this is
+ * used only to read keys saved before, and to encrypt them again.
+ *
  * Encrypts secrets before they go to the database, with AES-256-GCM.
  *
  * GCM also detects tampering: a modified ciphertext fails to decrypt instead
