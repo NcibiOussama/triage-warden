@@ -75,36 +75,58 @@ class LlmGatewayController {
 		}
 	}
 
+	/** Runs as the organisation that owns the provider: its key, its meter, its audit. */
+	private static <T> T asProviderOwner(SessionInfo session, java.util.function.Supplier<T> work) {
+		try (OrganisationContext.Scope scope = OrganisationContext.enter(session.providerOrganisationId())) {
+			return work.get();
+		}
+	}
+
 	private CompletionResponse complete(SessionInfo session, CompletionRequest request) {
 		LlmProviderAccess provider;
 		try {
-			provider = providers.find(session.providerId()).orElseThrow(() -> new LlmException("provider_missing"));
+			provider = asProviderOwner(session, () -> providers.find(session.providerId()))
+				.orElseThrow(() -> new LlmException("provider_missing"));
 		}
 		catch (LlmProviders.AddressRefusedException ex) {
 			log(session, Level.ERROR, "llm.failed", Map.of("reason", "provider_address_refused"));
 			throw new LlmException("provider_address_refused");
 		}
 		// The monthly limit, checked before the call with the most it could cost.
+		LlmProviderAccess chosen = provider;
 		try {
-			meter.requireBudget(Completion.estimateTokens(request.system(), request.user())
-					+ ProviderCaller.maxOutputTokens(provider, request.maxOutputTokens()));
+			asProviderOwner(session, () -> {
+				meter.requireBudget(Completion.estimateTokens(request.system(), request.user())
+						+ ProviderCaller.maxOutputTokens(chosen, request.maxOutputTokens()));
+				return null;
+			});
 		}
 		catch (LlmException ex) {
 			log(session, Level.ERROR, "llm.failed", Map.of("reason", ex.code()));
-			audit.recordSystem(AuditLog.AGENT_RUNTIME, "llm.refused", provider.name(), Map.of("reason", ex.code()));
+			asProviderOwner(session, () -> {
+				audit.recordSystem(AuditLog.AGENT_RUNTIME, "llm.refused", chosen.name(),
+						Map.of("reason", ex.code()));
+				return null;
+			});
 			throw ex;
 		}
 		// What is logged: who was called and how long it took. Never the prompt,
 		// the answer or the key.
 		log(session, Level.INFO, "llm.call", Map.of("provider", provider.name(), "model", provider.model()));
 		// Which provider the agent runtime called, for which finding. Never the prompt.
-		audit.recordSystem(AuditLog.AGENT_RUNTIME, "llm.call", provider.name(), Map.of("model", provider.model(),
-				"finding", String.valueOf(session.findingId())));
+		asProviderOwner(session, () -> {
+			audit.recordSystem(AuditLog.AGENT_RUNTIME, "llm.call", chosen.name(), Map.of("model", chosen.model(),
+					"finding", String.valueOf(session.findingId())));
+			return null;
+		});
 		long started = System.nanoTime();
 		try {
 			Completion completion = caller.complete(provider, request.system(), request.user(),
 					request.maxOutputTokens());
-			meter.record(provider, completion, session.findingId());
+			asProviderOwner(session, () -> {
+				meter.record(chosen, completion, session.findingId());
+				return null;
+			});
 			double seconds = Math.round((System.nanoTime() - started) / 100_000_000.0) / 10.0;
 			log(session, Level.INFO, "llm.answer", Map.of("seconds", seconds, "tokens",
 					completion.inputTokens() + completion.outputTokens()));

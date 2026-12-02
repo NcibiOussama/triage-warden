@@ -48,7 +48,8 @@ class LlmSessionsTests {
 	void remembersWhichOrganisationReportAndFindingTheSessionServes() {
 		String token = open();
 
-		assertThat(sessions.use(token)).contains(new LlmSessions.SessionInfo(organisation, provider, scan, finding));
+		assertThat(sessions.use(token))
+			.contains(new LlmSessions.SessionInfo(organisation, organisation, provider, scan, finding));
 	}
 
 	@Test

@@ -14,6 +14,14 @@ public interface LlmGateway {
 	 */
 	String openSession(UUID providerId, UUID scanId, UUID findingId);
 
+	/**
+	 * A session whose provider belongs to another organisation than the
+	 * report: the qualification of a client's key on the platform benchmark.
+	 * The key is read, the tokens are counted and the calls are audited in
+	 * the provider's organisation; the activity goes to the report's.
+	 */
+	String openSession(UUID providerOrganisationId, UUID providerId, UUID scanId, UUID findingId);
+
 	/** Tokens the current organisation may still use this month; zero or less: none. */
 	long tokensLeftThisMonth();
 }

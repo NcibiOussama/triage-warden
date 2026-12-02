@@ -107,4 +107,66 @@ class LlmProvider {
 	Instant getCreatedAt() {
 		return createdAt;
 	}
+
+	@Column(name = "level")
+	private String level = "UNMEASURED";
+
+	@Column(name = "qualification_status")
+	private String qualificationStatus;
+
+	@Column(name = "qualification")
+	private String qualification;
+
+	@Column(name = "qualification_error")
+	private String qualificationError;
+
+	@Column(name = "qualified_at")
+	private Instant qualifiedAt;
+
+	String getLevel() {
+		return level;
+	}
+
+	String getQualificationStatus() {
+		return qualificationStatus;
+	}
+
+	String getQualification() {
+		return qualification;
+	}
+
+	String getQualificationError() {
+		return qualificationError;
+	}
+
+	Instant getQualifiedAt() {
+		return qualifiedAt;
+	}
+
+	/** A new key, model or address: what was measured no longer applies. */
+	void forgetQualification() {
+		this.level = "UNMEASURED";
+		this.qualificationStatus = null;
+		this.qualification = null;
+		this.qualificationError = null;
+		this.qualifiedAt = null;
+	}
+
+	void qualifying() {
+		this.qualificationStatus = "RUNNING";
+		this.qualificationError = null;
+	}
+
+	void qualified(String level, String numbers, Instant at) {
+		this.level = level;
+		this.qualification = numbers;
+		this.qualificationStatus = "DONE";
+		this.qualificationError = null;
+		this.qualifiedAt = at;
+	}
+
+	void qualificationFailed(String code) {
+		this.qualificationStatus = "FAILED";
+		this.qualificationError = code;
+	}
 }

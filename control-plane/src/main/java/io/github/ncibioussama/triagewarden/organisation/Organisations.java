@@ -82,6 +82,11 @@ public class Organisations {
 		return platform.getId();
 	}
 
+	/** The platform organisation, if a platform admin already opened the benchmark. */
+	public java.util.Optional<UUID> platformOrganisationId() {
+		return organisations.findFirstByPlatformTrue().map(Organisation::getId);
+	}
+
 	/** All organisations of the user, oldest first. */
 	public List<Summary> of(OidcUser user) {
 		return service.organisationsOf(user)
