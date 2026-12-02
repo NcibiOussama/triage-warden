@@ -13,4 +13,7 @@ public interface LlmGateway {
 	 * log of the given report and finding.
 	 */
 	String openSession(UUID providerId, UUID scanId, UUID findingId);
+
+	/** Tokens the current organisation may still use this month; zero or less: none. */
+	long tokensLeftThisMonth();
 }

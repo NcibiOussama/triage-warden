@@ -104,6 +104,9 @@ class SecurityConfig {
 			// organisation role: this gives no access to any organisation's data.
 			.requestMatchers("/api/platform/**")
 			.hasAuthority(PlatformAdmin.AUTHORITY)
+			// Admins and owners: the token usage of the month.
+			.requestMatchers(HttpMethod.GET, "/api/usage")
+			.hasRole(Role.ADMIN.name())
 			// Owners: the audit trail.
 			.requestMatchers(HttpMethod.GET, "/api/organisation/audit")
 			.hasRole(Role.OWNER.name())

@@ -110,6 +110,7 @@ class TriageApiTests {
 	@BeforeEach
 	void aCleanDatabaseWithOneReport() throws Exception {
 		asOwner = OrganisationContext.enter(session().organisationId());
+		jdbc.update("update organisation set monthly_token_limit = null where id = ?", session().organisationId());
 		jdbc.update("delete from scan");
 		jdbc.update("delete from llm_provider");
 		agent.lastRequest = null;
@@ -360,6 +361,84 @@ class TriageApiTests {
 			codes.add(matcher.group(1));
 		}
 		return codes;
+	}
+
+	@Test
+	void metersTheTokensOfEachCallAsTheProviderCountedThem() throws Exception {
+		String answer = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}],"
+				+ "\"usage\":{\"prompt_tokens\":120,\"completion_tokens\":30}}";
+		try (var provider = new LocalProvider(200, answer)) {
+			addProvider(provider.baseUrl() + "/v1");
+			agent.gatewayPort = port;
+			long before = usedTokens();
+
+			send("POST", "/api/findings/" + findingId + "/triage", null);
+		}
+
+		var row = jdbc.queryForMap("select input_tokens, output_tokens, estimated, model, finding_id::text as finding "
+				+ "from llm_usage order by id desc limit 1");
+		assertThat(row).containsEntry("input_tokens", 120L)
+			.containsEntry("output_tokens", 30L)
+			.containsEntry("estimated", false)
+			.containsEntry("model", "test-model")
+			.containsEntry("finding", findingId);
+		String usage = send("GET", "/api/usage", null).body();
+		assertThat(usage).contains("\"limit\":2000000", "\"model\":\"test-model\"", "\"inputTokens\":", "\"calls\":");
+	}
+
+	@Test
+	void estimatesTheTokensWhenTheProviderSendsNoCounts() throws Exception {
+		String answer = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"12345678\"}}]}";
+		try (var provider = new LocalProvider(200, answer)) {
+			addProvider(provider.baseUrl() + "/v1");
+			agent.gatewayPort = port;
+
+			send("POST", "/api/findings/" + findingId + "/triage", null);
+		}
+
+		var row = jdbc.queryForMap("select output_tokens, estimated from llm_usage order by id desc limit 1");
+		assertThat(row).containsEntry("output_tokens", 2L).containsEntry("estimated", true);
+	}
+
+	@Test
+	void refusesATriageAtOnceWhenTheMonthlyLimitIsUsed() throws Exception {
+		try (var provider = new LocalProvider(200, "{}")) {
+			addProvider(provider.baseUrl() + "/v1");
+			jdbc.update("update organisation set monthly_token_limit = 0 where id = ?", session().organisationId());
+
+			HttpResponse<String> response = send("POST", "/api/findings/" + findingId + "/triage", null);
+
+			assertThat(response.statusCode()).isEqualTo(429);
+			assertThat(response.body()).contains("\"code\":\"budget_exceeded\"");
+			assertThat(agent.lastRequest).isNull();
+			assertThat(provider.authorization).isNull();
+		}
+	}
+
+	@Test
+	void refusesAGatewayCallThatCouldPassTheLimitBeforeCallingTheProvider() throws Exception {
+		try (var provider = new LocalProvider(200, "{}")) {
+			addProvider(provider.baseUrl() + "/v1");
+			// Enough for the triage to start, not for a call of up to 64 output tokens.
+			jdbc.update("update organisation set monthly_token_limit = ? where id = ?", usedTokens() + 50,
+					session().organisationId());
+			agent.gatewayPort = port;
+
+			send("POST", "/api/findings/" + findingId + "/triage", null);
+
+			assertThat(agent.gatewayResponse.statusCode()).isEqualTo(429);
+			assertThat(agent.gatewayResponse.body()).contains("\"code\":\"budget_exceeded\"");
+			// The provider was never called: no key left the platform.
+			assertThat(provider.authorization).isNull();
+		}
+		assertThat(jdbc.queryForList("select action from audit_event where action = 'llm.refused'", String.class))
+			.isNotEmpty();
+	}
+
+	private long usedTokens() {
+		Long used = jdbc.queryForObject("select coalesce(sum(input_tokens + output_tokens), 0) from llm_usage",
+				Long.class);
+		return used == null ? 0 : used;
 	}
 
 	@Test

@@ -24,6 +24,10 @@ class Organisation {
 	@Column(name = "suspended_at")
 	private Instant suspendedAt;
 
+	/** Set by a platform admin; null: the default limit of the configuration. */
+	@Column(name = "monthly_token_limit")
+	private Long monthlyTokenLimit;
+
 	protected Organisation() {
 	}
 
@@ -59,5 +63,13 @@ class Organisation {
 
 	void resume() {
 		this.suspendedAt = null;
+	}
+
+	Long getMonthlyTokenLimit() {
+		return monthlyTokenLimit;
+	}
+
+	void setMonthlyTokenLimit(Long limit) {
+		this.monthlyTokenLimit = limit;
 	}
 }

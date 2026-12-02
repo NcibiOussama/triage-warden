@@ -27,12 +27,21 @@ class AnthropicClaudeClientTests {
 	}
 
 	@Test
+	void readsTheTokenCountsOfClaude() throws Exception {
+		try (var provider = new StubProvider("/v1/messages", 200, message("end_turn",
+				"[{\"type\":\"text\",\"text\":\"the answer\"}]"))) {
+			assertThat(client.complete(provider.access(LlmProviderKind.ANTHROPIC, "", "k"), "s", "u"))
+				.isEqualTo(new Completion("the answer", 10, 5, false));
+		}
+	}
+
+	@Test
 	void sendsThePromptAndTheKeyAndReadsTheText() throws Exception {
 		String answer = message("end_turn",
 				"[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"s\"},{\"type\":\"text\",\"text\":\"the answer\"}]");
 		try (var provider = new StubProvider("/v1/messages", 200, answer)) {
 			String text = client.complete(provider.access(LlmProviderKind.ANTHROPIC, "", "sk-test-key"), "be brief",
-					"what is 2+2?");
+					"what is 2+2?").text();
 
 			assertThat(text).isEqualTo("the answer");
 			// The SDK chooses the header for the key; what matters is that it is sent.

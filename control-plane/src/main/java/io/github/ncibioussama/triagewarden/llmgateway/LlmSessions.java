@@ -30,12 +30,24 @@ class LlmSessions implements LlmGateway {
 
 	private final Clock clock;
 
+	private TokenMeter meter;
+
 	LlmSessions() {
 		this(Clock.systemUTC());
 	}
 
 	LlmSessions(Clock clock) {
 		this.clock = clock;
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void setMeter(TokenMeter meter) {
+		this.meter = meter;
+	}
+
+	@Override
+	public long tokensLeftThisMonth() {
+		return meter.remaining();
 	}
 
 	private record Session(SessionInfo info, Instant expiresAt, int callsLeft) {

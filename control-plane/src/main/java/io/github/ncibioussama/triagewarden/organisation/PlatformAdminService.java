@@ -35,8 +35,11 @@ class PlatformAdminService {
 
 	private final AuditLog audit;
 
+	private final Organisations limits;
+
 	PlatformAdminService(OrganisationRepository organisations, MembershipRepository memberships, JdbcTemplate jdbc,
-			AuditLog audit) {
+			AuditLog audit, Organisations limits) {
+		this.limits = limits;
 		this.organisations = organisations;
 		this.memberships = memberships;
 		this.jdbc = jdbc;
@@ -46,7 +49,7 @@ class PlatformAdminService {
 	/** One organisation, as a platform admin sees it: no content, counts only. */
 	record OrganisationUsage(UUID id, String name, Instant createdAt, boolean suspended, int members,
 			List<String> owners, long reports, long findings, long triages, long llmCalls30Days,
-			Instant lastActivity) {
+			Instant lastActivity, long tokensThisMonth, long monthlyTokenLimit, boolean ownLimit) {
 	}
 
 	record PlatformSummary(long organisations, long suspended, long people, long reports, long llmCalls30Days) {
@@ -90,10 +93,33 @@ class PlatformAdminService {
 		return usage(organisation);
 	}
 
+	/**
+	 * Sets the monthly token limit of an organisation; null goes back to the
+	 * default of the configuration.
+	 */
+	@Transactional
+	OrganisationUsage setLimit(UUID organisationId, Long monthlyTokens, Authentication admin) {
+		if (monthlyTokens != null && monthlyTokens < 0) {
+			throw OrganisationException.invalid("limit_invalid");
+		}
+		Organisation organisation = require(organisationId);
+		Long before = organisation.getMonthlyTokenLimit();
+		organisation.setMonthlyTokenLimit(monthlyTokens);
+		organisations.flush();
+		record(organisation, admin, "platform.limit_changed",
+				Map.of("from", before == null ? "default" : before.toString(), "to",
+						monthlyTokens == null ? "default" : monthlyTokens.toString()));
+		return usage(organisation);
+	}
+
 	/** In the organisation's own audit: its owners see what the platform did. */
 	private void record(Organisation organisation, Authentication admin, String action) {
+		record(organisation, admin, action, Map.of());
+	}
+
+	private void record(Organisation organisation, Authentication admin, String action, Map<String, ?> details) {
 		try (OrganisationContext.Scope scope = OrganisationContext.enter(organisation.getId())) {
-			audit.record(admin, action, organisation.getName(), Map.of());
+			audit.record(admin, action, organisation.getName(), details);
 		}
 		LOG.info("Platform admin action {} on organisation {}", action, organisation.getId());
 	}
@@ -119,7 +145,10 @@ class PlatformAdminService {
 					count("select count(*) from finding"), count("select count(*) from triage_result"),
 					count("select count(*) from audit_event where action = 'llm.call' "
 							+ "and at > now() - interval '30 days'"),
-					lastActivity());
+					lastActivity(),
+					count("select coalesce(sum(input_tokens + output_tokens), 0) from llm_usage "
+							+ "where at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'"),
+					limits.monthlyTokenLimit(organisation.getId()), organisation.getMonthlyTokenLimit() != null);
 		}
 	}
 

@@ -38,9 +38,12 @@ describe('OrganisationPage', () => {
       request.flush(invitations);
     }
     await fixture.whenStable();
-    // The audit card (owners only) asks for its lines once it is drawn.
+    // The audit card (owners) and the usage card (admins) ask once they are drawn.
     for (const request of http.match((r) => r.url.startsWith('/api/organisation/audit'))) {
       request.flush(audit);
+    }
+    for (const request of http.match('/api/usage')) {
+      request.flush({ limit: 2000000, used: 0, remaining: 2000000, days: [] });
     }
     await fixture.whenStable();
   }

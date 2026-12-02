@@ -127,6 +127,10 @@
   </div>
 </section>
 
+@if (isAdmin()) {
+  <app-usage-card />
+}
+
 @if (isOwner()) {
   <app-audit-log />
 }

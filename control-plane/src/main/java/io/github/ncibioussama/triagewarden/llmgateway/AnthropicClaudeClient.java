@@ -27,7 +27,7 @@ class AnthropicClaudeClient {
 	 * Room for the answer. On recent Claude models this also covers the
 	 * thinking the model does before it answers, so it must not be small.
 	 */
-	private static final long MAX_TOKENS = 16000L;
+	static final long MAX_TOKENS = 16000L;
 
 	private final Duration timeout;
 
@@ -42,7 +42,7 @@ class AnthropicClaudeClient {
 		this.maxRetries = maxRetries;
 	}
 
-	String complete(LlmProviderAccess provider, String system, String user) {
+	Completion complete(LlmProviderAccess provider, String system, String user) {
 		// A client per call: the key belongs to the provider chosen in Settings
 		// and must not outlive the call.
 		AnthropicClient client = AnthropicOkHttpClient.builder()
@@ -71,7 +71,8 @@ class AnthropicClaudeClient {
 			if (text.isBlank()) {
 				throw new LlmException("provider_error");
 			}
-			return text;
+			// Claude always sends its counts.
+			return new Completion(text, message.usage().inputTokens(), message.usage().outputTokens(), false);
 		}
 		catch (UnauthorizedException | PermissionDeniedException ex) {
 			throw new LlmException("provider_unauthorized");

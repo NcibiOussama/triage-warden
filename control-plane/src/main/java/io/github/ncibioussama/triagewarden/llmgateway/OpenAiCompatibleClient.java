@@ -45,7 +45,7 @@ class OpenAiCompatibleClient {
 		this.http = RestClient.builder().requestFactory(factory).build();
 	}
 
-	String complete(LlmProviderAccess provider, String system, String user, int maxOutputTokens) {
+	Completion complete(LlmProviderAccess provider, String system, String user, int maxOutputTokens) {
 		Map<String, Object> body = Map.of("model", provider.model(), "temperature", 0, "max_tokens", maxOutputTokens,
 				"messages", List.of(Map.of("role", "system", "content", system), Map.of("role", "user", "content", user)));
 		JsonNode answer;
@@ -71,7 +71,14 @@ class OpenAiCompatibleClient {
 		if (content == null || !content.isString() || content.stringValue().isBlank()) {
 			throw new LlmException("provider_error");
 		}
-		return content.stringValue();
+		String text = content.stringValue();
+		// The counts of the provider when it sends them ("usage"), a guess otherwise.
+		JsonNode usage = answer.path("usage");
+		if (usage.path("prompt_tokens").isIntegralNumber() && usage.path("completion_tokens").isIntegralNumber()) {
+			return new Completion(text, usage.path("prompt_tokens").longValue(),
+					usage.path("completion_tokens").longValue(), false);
+		}
+		return new Completion(text, Completion.estimateTokens(system, user), Completion.estimateTokens(text), true);
 	}
 
 	private static String codeFor(HttpStatusCode status) {

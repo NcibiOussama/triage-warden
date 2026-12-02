@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /** What other modules may ask about organisations. */
@@ -19,9 +20,25 @@ public class Organisations {
 
 	private final OrganisationRepository organisations;
 
-	Organisations(OrganisationService service, OrganisationRepository organisations) {
+	private final long defaultMonthlyTokens;
+
+	Organisations(OrganisationService service, OrganisationRepository organisations,
+			@Value("${triagewarden.limits.monthly-tokens}") long defaultMonthlyTokens) {
 		this.service = service;
 		this.organisations = organisations;
+		this.defaultMonthlyTokens = defaultMonthlyTokens;
+	}
+
+	/**
+	 * The tokens the organisation may use per calendar month (UTC): its own
+	 * limit when a platform admin set one, the default of the configuration
+	 * otherwise.
+	 */
+	public long monthlyTokenLimit(UUID organisationId) {
+		// A null limit maps to an empty Optional: the default applies.
+		return organisations.findById(organisationId)
+			.map(Organisation::getMonthlyTokenLimit)
+			.orElse(defaultMonthlyTokens);
 	}
 
 	/**

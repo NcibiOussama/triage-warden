@@ -99,6 +99,26 @@ class PlatformAdminTests {
 	}
 
 	@Test
+	void setsTheMonthlyTokenLimitOfAnOrganisation() {
+		TestSession owner = owner("owner");
+		UUID organisation = owner.organisationId();
+		TestSession admin = admin();
+		String path = "/api/platform/organisations/" + organisation + "/limit";
+
+		HttpResponse<String> set = put(admin, path, "{\"monthlyTokens\":500000}");
+
+		assertThat(set.statusCode()).isEqualTo(200);
+		assertThat(set.body()).contains("\"monthlyTokenLimit\":500000", "\"ownLimit\":true", "\"tokensThisMonth\":0");
+		assertThat(get(owner, "/api/usage").body()).contains("\"limit\":500000", "\"remaining\":500000");
+		assertThat(put(admin, path, "{\"monthlyTokens\":-1}").body()).contains("limit_invalid");
+		assertThat(put(admin, path, "{\"monthlyTokens\":null}").body()).contains("\"monthlyTokenLimit\":2000000",
+				"\"ownLimit\":false");
+		assertThat(get(owner, "/api/organisation/audit").body()).contains("\"action\":\"platform.limit_changed\"",
+				"\"to\":\"500000\"");
+		assertThat(put(owner, path, "{\"monthlyTokens\":99999999}").statusCode()).isEqualTo(403);
+	}
+
+	@Test
 	void refusesAnUnknownOrganisation() {
 		HttpResponse<String> response = post(admin(), "/api/platform/organisations/" + UUID.randomUUID() + "/suspend",
 				"");
@@ -139,6 +159,12 @@ class PlatformAdminTests {
 
 	private static HttpResponse<String> get(TestSession session, String path) {
 		return session.send(session.request(path).GET());
+	}
+
+	private static HttpResponse<String> put(TestSession session, String path, String json) {
+		return session.send(session.request(path)
+			.header("Content-Type", "application/json")
+			.PUT(HttpRequest.BodyPublishers.ofString(json)));
 	}
 
 	private static HttpResponse<String> post(TestSession session, String path, String json) {

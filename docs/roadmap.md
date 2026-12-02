@@ -111,6 +111,7 @@ Agent security tests (Q10), by OWASP LLM risk:
 |---|---|---|
 | C1 | **Token meter.** The LLM gateway records the input and output tokens of every call, per organisation and project, from the provider's answer. | Usage per day and per model is visible to the owner and in the admin console. |
 | C2 | **Limits.** A budget per organisation, checked before each call, not after. | An organisation over its limit is stopped with a clear message, and no call is made. |
+| | *Status of C1 and C2 (2026-12-02): done. The limit is in tokens; a limit in money and per-project usage come with plans (C4) and projects (B1).* | |
 | C3 | **Free trial.** Ends after N days or M tokens, whichever comes first. Protection against abuse: verified email, one trial per company domain, rate limits. | A trial ends on its own and the client is invited to choose a plan. |
 | C4 | **Plans.** A monthly subscription that includes an amount of tokens, then a price per extra use. A cheaper plan for clients who bring their own keys. | Prices live in configuration, not in code, so they can change without a release. |
 | C5 | **Payment.** A payment provider hosts the card form, so we never handle card data. Webhooks update the plan of the organisation. | A client can subscribe, change plan, cancel and download invoices. |

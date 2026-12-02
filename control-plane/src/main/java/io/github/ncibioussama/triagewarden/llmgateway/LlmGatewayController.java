@@ -44,9 +44,12 @@ class LlmGatewayController {
 
 	private final AuditLog audit;
 
+	private final TokenMeter meter;
+
 	LlmGatewayController(LlmSessions sessions, LlmProviders providers, ProviderCaller caller, ActivityLog activity,
-			AuditLog audit) {
+			AuditLog audit, TokenMeter meter) {
 		this.audit = audit;
+		this.meter = meter;
 		this.sessions = sessions;
 		this.providers = providers;
 		this.caller = caller;
@@ -81,6 +84,16 @@ class LlmGatewayController {
 			log(session, Level.ERROR, "llm.failed", Map.of("reason", "provider_address_refused"));
 			throw new LlmException("provider_address_refused");
 		}
+		// The monthly limit, checked before the call with the most it could cost.
+		try {
+			meter.requireBudget(Completion.estimateTokens(request.system(), request.user())
+					+ ProviderCaller.maxOutputTokens(provider, request.maxOutputTokens()));
+		}
+		catch (LlmException ex) {
+			log(session, Level.ERROR, "llm.failed", Map.of("reason", ex.code()));
+			audit.recordSystem(AuditLog.AGENT_RUNTIME, "llm.refused", provider.name(), Map.of("reason", ex.code()));
+			throw ex;
+		}
 		// What is logged: who was called and how long it took. Never the prompt,
 		// the answer or the key.
 		log(session, Level.INFO, "llm.call", Map.of("provider", provider.name(), "model", provider.model()));
@@ -89,10 +102,13 @@ class LlmGatewayController {
 				"finding", String.valueOf(session.findingId())));
 		long started = System.nanoTime();
 		try {
-			String text = caller.complete(provider, request.system(), request.user(), request.maxOutputTokens());
+			Completion completion = caller.complete(provider, request.system(), request.user(),
+					request.maxOutputTokens());
+			meter.record(provider, completion, session.findingId());
 			double seconds = Math.round((System.nanoTime() - started) / 100_000_000.0) / 10.0;
-			log(session, Level.INFO, "llm.answer", Map.of("seconds", seconds));
-			return new CompletionResponse(text);
+			log(session, Level.INFO, "llm.answer", Map.of("seconds", seconds, "tokens",
+					completion.inputTokens() + completion.outputTokens()));
+			return new CompletionResponse(completion.text());
 		}
 		catch (LlmException ex) {
 			log(session, Level.ERROR, "llm.failed", Map.of("reason", ex.code()));
@@ -108,7 +124,11 @@ class LlmGatewayController {
 
 	@ExceptionHandler(LlmException.class)
 	ResponseEntity<Map<String, String>> failed(LlmException ex) {
-		HttpStatus status = ex.code().equals("invalid_session") ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_GATEWAY;
+		HttpStatus status = switch (ex.code()) {
+			case "invalid_session" -> HttpStatus.UNAUTHORIZED;
+			case "budget_exceeded" -> HttpStatus.TOO_MANY_REQUESTS;
+			default -> HttpStatus.BAD_GATEWAY;
+		};
 		return ResponseEntity.status(status).body(Map.of("code", ex.code()));
 	}
 }

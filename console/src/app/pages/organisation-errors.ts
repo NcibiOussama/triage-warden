@@ -21,6 +21,7 @@ const CODES = [
   'forbidden',
   'organisation_suspended',
   'organisation_not_found',
+  'limit_invalid',
 ] as const;
 
 type Code = (typeof CODES)[number];
