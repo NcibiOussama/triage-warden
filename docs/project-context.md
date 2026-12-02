@@ -257,6 +257,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-01 | Closed source, hosted only, international, Claude tokens with a fee plus client keys |
 | 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
 | 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
+| 2026-12-02 | How it works: underline tabs (one per workflow) instead of a list of links; diagrams restyled after diagram-design (hairlines, 4px grid, one amber step); owner chose tab style A and diagram style 2 from rendered options |
 | 2026-12-02 | A4 encryption per organisation: wrapped data keys, source files, snippets and API keys encrypted with the organisation's key; existing data encrypted at startup |
 | 2026-12-02 | A3 isolation: row-level security, limited database user, organisation carried in LLM sessions, 12 isolation tests. Data from before organisations goes to the oldest organisation |
 | 2026-12-02 | A2 organisations and roles: create an organisation on first login, invite by link, change roles, remove and leave; console pages for onboarding, invitations and the organisation; buttons hidden by role (the server checks anyway) |

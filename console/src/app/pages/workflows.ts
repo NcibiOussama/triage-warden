@@ -24,6 +24,8 @@ export interface Workflow {
   status: 'available' | 'planned';
   title: MessageKey;
   intro: MessageKey;
+  /** The one step drawn in amber: where the security of the workflow lies. */
+  focal: number;
   steps: Step[];
   branches: Branch[];
 }
@@ -42,6 +44,7 @@ function step(id: string, n: number, owner: Owner): Step {
 function workflow(
   id: string,
   status: Workflow['status'],
+  focal: number,
   owners: Owner[],
   branches: Omit<Branch, 'title' | 'detail'>[] = [],
 ): Workflow {
@@ -50,6 +53,7 @@ function workflow(
     status,
     title: `wf.${id}.title` as MessageKey,
     intro: `wf.${id}.intro` as MessageKey,
+    focal,
     steps: owners.map((owner, index) => step(id, index + 1, owner)),
     branches: branches.map((branch, index) => ({
       ...branch,
@@ -60,21 +64,24 @@ function workflow(
 }
 
 /**
- * The main workflows of the platform, in the order a client meets them.
+ * The main workflows of the platform, in the order a client meets them. The
+ * number after the status is the focal step (from 0): checking untrusted
+ * files, the sandbox, the model call, the key encryption, the tool gateway,
+ * the human approval.
  * The texts are in the translation files; a missing key fails the build.
  */
 export const WORKFLOWS: readonly Workflow[] = [
-  workflow('import', 'available', ['client', 'platform', 'platform', 'platform', 'platform']),
-  workflow('git', 'planned', ['client', 'platform', 'sandbox', 'platform', 'platform']),
-  workflow('triage', 'available', ['client', 'platform', 'agent', 'agent', 'outside', 'platform']),
-  workflow('keys', 'available', ['client', 'platform', 'platform', 'platform'], [
+  workflow('import', 'available', 1, ['client', 'platform', 'platform', 'platform', 'platform']),
+  workflow('git', 'planned', 2, ['client', 'platform', 'sandbox', 'platform', 'platform']),
+  workflow('triage', 'available', 4, ['client', 'platform', 'agent', 'agent', 'outside', 'platform']),
+  workflow('keys', 'available', 2, ['client', 'platform', 'platform', 'platform'], [
     { from: 1, kind: 'refused' },
   ]),
-  workflow('investigate', 'planned', ['agent', 'agent', 'platform', 'platform', 'agent', 'platform'], [
+  workflow('investigate', 'planned', 2, ['agent', 'agent', 'platform', 'platform', 'agent', 'platform'], [
     { from: 2, kind: 'refused' },
     { from: 4, kind: 'loop' },
   ]),
-  workflow('fix', 'planned', ['platform', 'sandbox', 'sandbox', 'sandbox', 'human', 'platform'], [
+  workflow('fix', 'planned', 4, ['platform', 'sandbox', 'sandbox', 'sandbox', 'human', 'platform'], [
     { from: 2, kind: 'loop' },
   ]),
 ];

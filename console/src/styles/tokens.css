@@ -18,6 +18,8 @@
   --tw-brand-text: light-dark(#0b1220, #f1f5f9);
   --tw-brand-soft: light-dark(#e2e8f0, #24314d);
   --tw-accent: #f59e0b;
+  /* Amber for small text: darker on light backgrounds to reach 4.5:1 contrast. */
+  --tw-accent-text: light-dark(#b45309, #fbbf24);
 
   /* Neutrals */
   --tw-bg: light-dark(#f8fafc, #0b1120);
