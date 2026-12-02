@@ -3,6 +3,7 @@ package io.github.ncibioussama.triagewarden.testsupport;
 import java.io.IOException;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
+import java.net.CookieStore;
 import java.net.HttpCookie;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -10,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -33,7 +35,52 @@ public final class TestSession {
 
 	private final String base;
 
-	private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
+	private final CookieManager cookies = new CookieManager(new LocalhostCookieStore(), CookiePolicy.ACCEPT_ALL);
+
+	/**
+	 * Browsers treat http://localhost as a secure address and send "Secure"
+	 * cookies to it, and Keycloak marks its cookies Secure on localhost for
+	 * that reason. The Java client never sends a Secure cookie over http, so
+	 * on localhost (as in CI) the Keycloak login would fail with 400. This
+	 * store behaves like a browser: it drops the flag for localhost only.
+	 */
+	private static final class LocalhostCookieStore implements CookieStore {
+
+		private final CookieStore store = new CookieManager().getCookieStore();
+
+		@Override
+		public void add(URI uri, HttpCookie cookie) {
+			if (uri != null && ("localhost".equals(uri.getHost()) || "127.0.0.1".equals(uri.getHost()))) {
+				cookie.setSecure(false);
+			}
+			store.add(uri, cookie);
+		}
+
+		@Override
+		public List<HttpCookie> get(URI uri) {
+			return store.get(uri);
+		}
+
+		@Override
+		public List<HttpCookie> getCookies() {
+			return store.getCookies();
+		}
+
+		@Override
+		public List<URI> getURIs() {
+			return store.getURIs();
+		}
+
+		@Override
+		public boolean remove(URI uri, HttpCookie cookie) {
+			return store.remove(uri, cookie);
+		}
+
+		@Override
+		public boolean removeAll() {
+			return store.removeAll();
+		}
+	}
 
 	private final HttpClient http;
 
