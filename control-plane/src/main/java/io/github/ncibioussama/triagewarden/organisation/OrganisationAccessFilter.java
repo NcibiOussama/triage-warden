@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
@@ -43,7 +44,11 @@ public class OrganisationAccessFilter extends OncePerRequestFilter {
 
 	private final MembershipRepository memberships;
 
-	OrganisationAccessFilter(MembershipRepository memberships) {
+	/**
+	 * Lazy: the filter is created while the web server starts, before the
+	 * database is ready; the repository is needed only by the first request.
+	 */
+	OrganisationAccessFilter(@Lazy MembershipRepository memberships) {
 		this.memberships = memberships;
 	}
 
@@ -63,6 +68,12 @@ public class OrganisationAccessFilter extends OncePerRequestFilter {
 				CurrentMember current = member.get().toCurrent();
 				request.setAttribute(CurrentMember.ATTRIBUTE, current);
 				SecurityContextHolder.setContext(withRole(login, current.role()));
+				// Every database connection of this request works for this
+				// organisation only (row-level security).
+				try (OrganisationContext.Scope scope = OrganisationContext.enter(current.organisationId())) {
+					chain.doFilter(request, response);
+				}
+				return;
 			}
 		}
 		chain.doFilter(request, response);

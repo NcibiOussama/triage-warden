@@ -11,6 +11,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.stereotype.Component;
 
+import io.github.ncibioussama.triagewarden.organisation.OrganisationContext;
+
 /**
  * The open sessions, kept in memory. A restart closes them all, which is
  * fine: a session lives only for the time of one job.
@@ -39,8 +41,12 @@ class LlmSessions implements LlmGateway {
 	private record Session(SessionInfo info, Instant expiresAt, int callsLeft) {
 	}
 
-	/** What a session allows, and which report and finding it serves. */
-	record SessionInfo(UUID providerId, UUID scanId, UUID findingId) {
+	/**
+	 * What a session allows, and which report and finding it serves. The
+	 * organisation is the one of the request that opened the session: the
+	 * agent runtime's calls work for it, and for it only.
+	 */
+	record SessionInfo(UUID organisationId, UUID providerId, UUID scanId, UUID findingId) {
 	}
 
 	@Override
@@ -51,8 +57,10 @@ class LlmSessions implements LlmGateway {
 		byte[] bytes = new byte[32];
 		random.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-		sessions.put(token,
-				new Session(new SessionInfo(providerId, scanId, findingId), now.plus(LIFETIME), MAX_CALLS));
+		UUID organisationId = OrganisationContext.current()
+			.orElseThrow(() -> new IllegalStateException("A session is opened only for an organisation"));
+		sessions.put(token, new Session(new SessionInfo(organisationId, providerId, scanId, findingId),
+				now.plus(LIFETIME), MAX_CALLS));
 		return token;
 	}
 

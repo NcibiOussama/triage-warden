@@ -10,11 +10,13 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
+import io.github.ncibioussama.triagewarden.organisation.OrganisationContext;
 import io.github.ncibioussama.triagewarden.testsupport.PlatformTest;
 import io.github.ncibioussama.triagewarden.testsupport.TestSession;
 import io.github.ncibioussama.triagewarden.testsupport.Uploads;
@@ -42,8 +44,18 @@ class ScanApiTests {
 
 	@BeforeEach
 	void emptyTheTables() {
+		asOwner = OrganisationContext.enter(session().organisationId());
 		scans.deleteAll();
 	}
+
+	/** The test itself reads the database as the owner's organisation (row-level security). */
+	private OrganisationContext.Scope asOwner;
+
+	@AfterEach
+	void leaveTheOwnersOrganisation() {
+		asOwner.close();
+	}
+
 
 	@Test
 	void importsAReportAndCountsBySeverity() throws Exception {

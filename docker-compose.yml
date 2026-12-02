@@ -93,6 +93,8 @@ services:
       DATABASE_URL: jdbc:postgresql://database:5432/triagewarden
       DATABASE_USER: triagewarden
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      DATABASE_APP_USER: triagewarden_app
+      DATABASE_APP_PASSWORD: ${TRIAGEWARDEN_DB_APP_PASSWORD:?Copy .env.example to .env and set TRIAGEWARDEN_DB_APP_PASSWORD}
       TRIAGEWARDEN_SECRETS_KEY: ${TRIAGEWARDEN_SECRETS_KEY:?Copy .env.example to .env and set TRIAGEWARDEN_SECRETS_KEY}
       TRIAGEWARDEN_LLM_ALLOWED_INSECURE_HOSTS: ${TRIAGEWARDEN_LLM_ALLOWED_INSECURE_HOSTS:-}
       TRIAGEWARDEN_AUTH_ISSUER: ${TRIAGEWARDEN_PUBLIC_URL:-http://localhost:4200}/auth/realms/triage-warden

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import io.github.ncibioussama.triagewarden.activity.ActivityLog;
 import io.github.ncibioussama.triagewarden.activity.ActivityLog.Level;
 import io.github.ncibioussama.triagewarden.llmgateway.LlmSessions.SessionInfo;
+import io.github.ncibioussama.triagewarden.organisation.OrganisationContext;
 import io.github.ncibioussama.triagewarden.settings.LlmProviderAccess;
 import io.github.ncibioussama.triagewarden.settings.LlmProviders;
 import jakarta.validation.Valid;
@@ -60,6 +61,13 @@ class LlmGatewayController {
 		String token = authorization != null && authorization.startsWith(BEARER)
 				? authorization.substring(BEARER.length()) : null;
 		SessionInfo session = sessions.use(token).orElseThrow(() -> new LlmException("invalid_session"));
+		// The call has no user: it works for the organisation of the session.
+		try (OrganisationContext.Scope scope = OrganisationContext.enter(session.organisationId())) {
+			return complete(session, request);
+		}
+	}
+
+	private CompletionResponse complete(SessionInfo session, CompletionRequest request) {
 		LlmProviderAccess provider;
 		try {
 			provider = providers.find(session.providerId()).orElseThrow(() -> new LlmException("provider_missing"));
