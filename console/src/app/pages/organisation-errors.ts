@@ -19,6 +19,8 @@ const CODES = [
   'invitation_invalid',
   'invitation_other_email',
   'forbidden',
+  'organisation_suspended',
+  'organisation_not_found',
 ] as const;
 
 type Code = (typeof CODES)[number];

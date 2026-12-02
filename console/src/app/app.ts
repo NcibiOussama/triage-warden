@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import {
@@ -15,6 +15,7 @@ import { MessageKey } from './i18n/en';
 import { I18n } from './i18n/i18n';
 import { Logo } from './logo';
 import { InvitePage } from './pages/invite';
+import { SuspendedPage } from './pages/suspended';
 import { OnboardingPage } from './pages/onboarding';
 import { SignInPage } from './pages/sign-in';
 import { ThemeService } from './theme';
@@ -30,7 +31,7 @@ interface NavLink {
  * A visitor who is not logged in sees only the sign-in page.
  */
 @Component({
-  imports: [Logo, RouterLink, RouterLinkActive, RouterOutlet, SignInPage, OnboardingPage, InvitePage],
+  imports: [Logo, RouterLink, RouterLinkActive, RouterOutlet, SignInPage, OnboardingPage, InvitePage, SuspendedPage],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -42,12 +43,25 @@ export class App {
   /** An invitation link is opened outside the shell, before any other page. */
   protected readonly onInvitePage = inject(DOCUMENT).location.pathname === '/invite';
 
-  protected readonly links: NavLink[] = [
+  private readonly organisationLinks: NavLink[] = [
     { path: '/', label: 'nav.status', exact: true },
     { path: '/findings', label: 'nav.findings', exact: false },
     { path: '/how-it-works', label: 'nav.howItWorks', exact: false },
     { path: '/organisation', label: 'nav.organisation', exact: false },
   ];
+
+  /**
+   * The pages of the organisation, and the Platform page for platform admins.
+   * A platform admin without an organisation sees only the Platform page.
+   */
+  protected readonly visibleLinks = computed<NavLink[]>(() => {
+    const me = this.auth.me();
+    const links = me?.organisation ? [...this.organisationLinks] : [];
+    if (me?.platformAdmin) {
+      links.push({ path: '/platform', label: 'nav.platform', exact: false });
+    }
+    return links;
+  });
 
   protected readonly settingsLink: NavLink = {
     path: '/settings',

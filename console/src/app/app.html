@@ -8,7 +8,9 @@
   @default {
     @if (onInvitePage) {
       <app-invite />
-    } @else if (!auth.me()?.organisation) {
+    } @else if (auth.me()?.organisation?.suspended) {
+      <app-suspended />
+    } @else if (!auth.me()?.organisation && !auth.me()?.platformAdmin) {
       <app-onboarding />
     } @else {
       <a class="skip" href="#main">{{ t('app.skip') }}</a>
@@ -21,7 +23,7 @@
           </a>
 
           <nav [attr.aria-label]="t('nav.main')">
-            @for (link of links; track link.path) {
+            @for (link of visibleLinks(); track link.path) {
               <a
                 [routerLink]="link.path"
                 routerLinkActive="active"
@@ -53,8 +55,11 @@
                     <option [value]="org.id" [selected]="org.id === me.organisation?.id">{{ org.name }}</option>
                   }
                 </select>
-              } @else {
-                <span class="user__org">{{ me.organisation?.name }}</span>
+              } @else if (me.organisation) {
+                <span class="user__org">{{ me.organisation.name }}</span>
+              }
+              @if (me.platformAdmin) {
+                <span class="tw-badge tw-badge--brand user__platform">{{ t('platform.badge') }}</span>
               }
               <div class="user__who">
                 <span class="user__name">{{ me.name || me.username }}</span>

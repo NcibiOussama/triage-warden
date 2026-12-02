@@ -24,6 +24,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/organisation').then((m) => m.OrganisationPage),
   },
   {
+    path: 'platform',
+    data: { titleKey: 'nav.platform' },
+    loadComponent: () => import('./pages/platform').then((m) => m.PlatformPage),
+  },
+  {
     path: 'settings',
     data: { titleKey: 'nav.settings' },
     loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage),

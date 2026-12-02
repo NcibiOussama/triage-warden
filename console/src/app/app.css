@@ -114,6 +114,10 @@ nav a.active:focus-visible {
   color: var(--tw-brand-text);
 }
 
+.user__platform {
+  align-self: flex-start;
+}
+
 .org-switch {
   min-height: 2rem;
   font-size: var(--tw-text-sm);

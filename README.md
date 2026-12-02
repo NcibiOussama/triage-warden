@@ -45,6 +45,13 @@ Create a local account (email `dev@triage-warden.test`, password
 sh scripts/create-dev-user.sh
 ```
 
+To see the Platform page (organisations and usage, suspend), make your
+account a platform admin, then sign out and in again:
+
+```bash
+sh scripts/make-platform-admin.sh you@example.com
+```
+
 Open http://localhost:4200 and sign in, or create another account with
 "Create an account". The login pages come from Keycloak, served under
 `/auth` on the same address. Stop everything with `docker compose down`.

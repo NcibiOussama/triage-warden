@@ -106,4 +106,18 @@ describe('App shell', () => {
     expect(navigation()).toEqual(['État', 'Résultats', 'Fonctionnement', 'Organisation', 'Paramètres']);
     expect(element.querySelector('.skip')?.textContent).toContain('Aller au contenu');
   });
+
+  it('shows a suspended organisation as a notice instead of the pages', async () => {
+    await loggedInAs({ ...ADA, organisation: { ...ACME, suspended: true }, organisations: [{ ...ACME, suspended: true }] });
+
+    expect(element.querySelector('nav')).toBeNull();
+    expect(element.querySelector('h1')?.textContent).toContain('This organisation is suspended');
+  });
+
+  it('gives a platform admin without an organisation only the Platform page', async () => {
+    await loggedInAs({ ...ADA, organisation: null, organisations: [], platformAdmin: true });
+
+    expect(navigation()).toEqual(['Platform', 'Settings']);
+    expect(element.querySelector('.user__platform')?.textContent).toContain('Platform admin');
+  });
 });

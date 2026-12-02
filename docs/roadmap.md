@@ -88,6 +88,10 @@ Agent security tests (Q10), by OWASP LLM risk:
 | | *Status of A5 (2026-12-02): done. Still to do: Keycloak events (failed logins) in the audit, export of the audit, a hash chain to make any tampering visible, how long an audit is kept (with F4).* | |
 | A6 | **Platform admin console.** Organisations, plans, usage and health. No access to client content. Admin actions are audited too. | An admin can suspend an organisation but cannot open its findings or code. |
 
+*Status of A6 (2026-12-02): done: platform-admin role, organisations with usage counts, suspend and resume, audited in the organisation. Plans appear with billing (Phase C). Still to do: require two-factor authentication for platform admins; scale the counts (one query per organisation today).*
+
+**Phase A is complete.**
+
 ### Phase B: getting code in
 
 | # | Item | Done when |
