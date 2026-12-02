@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.github.ncibioussama.triagewarden.organisation.OrganisationCipher;
+import io.github.ncibioussama.triagewarden.organisation.AuditLog;
+import java.util.Map;
 
 @Service
 class LlmProviderService implements LlmProviders {
@@ -30,8 +32,11 @@ class LlmProviderService implements LlmProviders {
 
 	private final BaseUrlPolicy baseUrlPolicy;
 
+	private final AuditLog audit;
+
 	LlmProviderService(LlmProviderRepository repository, OrganisationCipher cipher, SecretCipher legacyCipher,
-			BaseUrlPolicy baseUrlPolicy) {
+			BaseUrlPolicy baseUrlPolicy, AuditLog audit) {
+		this.audit = audit;
 		this.repository = repository;
 		this.cipher = cipher;
 		this.legacyCipher = legacyCipher;
@@ -56,7 +61,11 @@ class LlmProviderService implements LlmProviders {
 		}
 		// The first provider becomes the default one.
 		provider.setDefault(repository.count() == 0);
-		return LlmProviderView.of(repository.save(provider));
+		LlmProvider saved = repository.save(provider);
+		// The address and model, never the key.
+		audit.record("provider.created", saved.getName(), Map.of("kind", saved.getKind().name(), "address",
+				saved.getBaseUrl(), "model", saved.getModel(), "withKey", saved.getApiKeyCiphertext() != null));
+		return LlmProviderView.of(saved);
 	}
 
 	@Transactional
@@ -74,9 +83,12 @@ class LlmProviderService implements LlmProviders {
 		provider.setKind(request.kind());
 		provider.setBaseUrl(baseUrl);
 		provider.setModel(request.model().trim());
-		if (hasText(request.apiKey())) {
+		boolean keyChanged = hasText(request.apiKey());
+		if (keyChanged) {
 			storeKey(provider, request.apiKey());
 		}
+		audit.record("provider.updated", provider.getName(), Map.of("address", provider.getBaseUrl(), "model",
+				provider.getModel(), "addressChanged", addressChanged, "keyChanged", keyChanged));
 		return LlmProviderView.of(provider);
 	}
 
@@ -84,6 +96,7 @@ class LlmProviderService implements LlmProviders {
 	void delete(UUID id) {
 		LlmProvider provider = require(id);
 		repository.delete(provider);
+		audit.record("provider.deleted", provider.getName(), Map.of());
 		if (provider.isDefault()) {
 			repository.findAllByOrderByCreatedAtAsc()
 				.stream()
@@ -97,6 +110,7 @@ class LlmProviderService implements LlmProviders {
 	LlmProviderView makeDefault(UUID id) {
 		LlmProvider chosen = require(id);
 		repository.findAll().forEach((provider) -> provider.setDefault(provider.getId().equals(id)));
+		audit.record("provider.default", chosen.getName(), Map.of());
 		return LlmProviderView.of(chosen);
 	}
 

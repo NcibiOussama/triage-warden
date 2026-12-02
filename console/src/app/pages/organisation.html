@@ -127,6 +127,10 @@
   </div>
 </section>
 
+@if (isOwner()) {
+  <app-audit-log />
+}
+
 @if (isAdmin()) {
   <section class="tw-card">
     <div class="tw-card__header">

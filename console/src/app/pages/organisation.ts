@@ -5,6 +5,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AuthService, ROLES, Role } from '../auth';
 import { MessageKey } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
+import { AuditLogCard } from './audit-log';
 import { organisationError } from './organisation-errors';
 
 interface Member {
@@ -34,7 +35,7 @@ interface CreatedInvitation extends Invitation {
  */
 @Component({
   selector: 'app-organisation-page',
-  imports: [DatePipe],
+  imports: [DatePipe, AuditLogCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organisation.html',
   styleUrl: './organisation.css',

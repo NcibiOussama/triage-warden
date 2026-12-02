@@ -23,6 +23,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import io.github.ncibioussama.triagewarden.organisation.AuditLog;
 
 /**
  * The address the agent runtime calls. It is under /internal, which the web
@@ -41,7 +42,11 @@ class LlmGatewayController {
 
 	private final ActivityLog activity;
 
-	LlmGatewayController(LlmSessions sessions, LlmProviders providers, ProviderCaller caller, ActivityLog activity) {
+	private final AuditLog audit;
+
+	LlmGatewayController(LlmSessions sessions, LlmProviders providers, ProviderCaller caller, ActivityLog activity,
+			AuditLog audit) {
+		this.audit = audit;
 		this.sessions = sessions;
 		this.providers = providers;
 		this.caller = caller;
@@ -79,6 +84,9 @@ class LlmGatewayController {
 		// What is logged: who was called and how long it took. Never the prompt,
 		// the answer or the key.
 		log(session, Level.INFO, "llm.call", Map.of("provider", provider.name(), "model", provider.model()));
+		// Which provider the agent runtime called, for which finding. Never the prompt.
+		audit.recordSystem(AuditLog.AGENT_RUNTIME, "llm.call", provider.name(), Map.of("model", provider.model(),
+				"finding", String.valueOf(session.findingId())));
 		long started = System.nanoTime();
 		try {
 			String text = caller.complete(provider, request.system(), request.user(), request.maxOutputTokens());

@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.servlet.http.HttpSession;
+import java.util.Map;
 
 /** The rules of organisations, members and invitations. */
 @Service
@@ -45,6 +46,20 @@ class OrganisationService {
 	private final InvitationRepository invitations;
 
 	private final Clock clock;
+
+	private AuditLog audit;
+
+	/** Set after construction: the audit is optional for unit tests of the rules. */
+	@Autowired
+	void setAudit(AuditLog audit) {
+		this.audit = audit;
+	}
+
+	private void audit(String action, String target, Map<String, ?> details) {
+		if (audit != null) {
+			audit.record(action, target, details);
+		}
+	}
 
 	@Autowired
 	OrganisationService(OrganisationRepository organisations, MembershipRepository memberships,
@@ -103,6 +118,11 @@ class OrganisationService {
 		owner.setProfile(user.getEmail(), displayName(user));
 		memberships.save(owner);
 		session.setAttribute(OrganisationAccessFilter.CHOSEN, organisation.getId());
+		// The audit line refers to the organisation: write it to the database first.
+		memberships.flush();
+		try (OrganisationContext.Scope scope = OrganisationContext.enter(organisation.getId())) {
+			audit("organisation.created", cleanName, Map.of());
+		}
 		return new OrganisationView(organisation.getId(), organisation.getName(), Role.OWNER);
 	}
 
@@ -116,7 +136,9 @@ class OrganisationService {
 	OrganisationView rename(CurrentMember current, String name) {
 		Organisation organisation = organisations.findById(current.organisationId())
 			.orElseThrow(OrganisationException::noOrganisation);
+		String before = organisation.getName();
 		organisation.setName(cleanName(name));
+		audit("organisation.renamed", organisation.getName(), Map.of("from", before));
 		return new OrganisationView(organisation.getId(), organisation.getName(), current.role());
 	}
 
@@ -141,7 +163,9 @@ class OrganisationService {
 		if ((target.getRole() == Role.OWNER || role == Role.OWNER) && current.role() != Role.OWNER) {
 			throw OrganisationException.forbidden("owner_only");
 		}
+		Role before = target.getRole();
 		target.setRole(role);
+		audit("member.role_changed", target.getEmail(), Map.of("from", before.name(), "to", role.name()));
 		return view(target, current);
 	}
 
@@ -152,11 +176,14 @@ class OrganisationService {
 			throw OrganisationException.forbidden("owner_only");
 		}
 		removeKeepingAnOwner(target);
+		audit("member.removed", target.getEmail(), Map.of("role", target.getRole().name()));
 	}
 
 	@Transactional
 	void leave(CurrentMember current) {
-		removeKeepingAnOwner(memberIn(current, current.memberId()));
+		Membership me = memberIn(current, current.memberId());
+		removeKeepingAnOwner(me);
+		audit("member.left", me.getEmail(), Map.of("role", me.getRole().name()));
 	}
 
 	private void removeKeepingAnOwner(Membership target) {
@@ -210,6 +237,8 @@ class OrganisationService {
 		Instant now = clock.instant();
 		Invitation invitation = invitations.save(new Invitation(UUID.randomUUID(), organisation, cleanEmail, role,
 				hash(token), now, now.plus(INVITATION_LIFETIME)));
+		// Never the secret of the link.
+		audit("invitation.created", cleanEmail, Map.of("role", role.name()));
 		return new CreatedInvitation(invitation.getId(), cleanEmail, role, invitation.getExpiresAt(), token);
 	}
 
@@ -218,6 +247,7 @@ class OrganisationService {
 		Invitation invitation = invitations.findByIdAndOrganisationId(invitationId, current.organisationId())
 			.orElseThrow(() -> OrganisationException.notFound("invitation_not_found"));
 		invitations.delete(invitation);
+		audit("invitation.revoked", invitation.getEmail(), Map.of("role", invitation.getRole().name()));
 	}
 
 	InvitationPreview preview(String token) {
@@ -246,6 +276,9 @@ class OrganisationService {
 		memberships.save(member);
 		invitation.accept(now);
 		session.setAttribute(OrganisationAccessFilter.CHOSEN, organisation.getId());
+		try (OrganisationContext.Scope scope = OrganisationContext.enter(organisation.getId())) {
+			audit("invitation.accepted", user.getEmail(), Map.of("role", invitation.getRole().name()));
+		}
 		return new OrganisationView(organisation.getId(), organisation.getName(), invitation.getRole());
 	}
 

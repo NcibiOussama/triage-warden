@@ -19,6 +19,7 @@ import io.github.ncibioussama.triagewarden.llmgateway.LlmGateway;
 import io.github.ncibioussama.triagewarden.settings.LlmProviderAccess;
 import io.github.ncibioussama.triagewarden.settings.LlmProviders;
 import io.github.ncibioussama.triagewarden.triage.TriageResult.TriageView;
+import io.github.ncibioussama.triagewarden.organisation.AuditLog;
 
 @Service
 class TriageService {
@@ -39,8 +40,11 @@ class TriageService {
 
 	private final ActivityLog activity;
 
+	private final AuditLog audit;
+
 	TriageService(Findings findings, LlmProviders providers, LlmGateway gateway, AgentRuntime agentRuntime,
-			TriageResultRepository results, ActivityLog activity) {
+			TriageResultRepository results, ActivityLog activity, AuditLog audit) {
+		this.audit = audit;
 		this.findings = findings;
 		this.providers = providers;
 		this.gateway = gateway;
@@ -61,11 +65,14 @@ class TriageService {
 			TriageView view = run(finding, language);
 			activity.record(finding.scanId(), findingId, Level.SUCCESS, "triage.verdict",
 					java.util.Map.of("verdict", view.verdict().name(), "confidence", view.confidence()));
+			audit.record("triage.done", finding.ruleId(), java.util.Map.of("location", location, "verdict",
+					view.verdict().name(), "confidence", view.confidence(), "model", view.model()));
 			return view;
 		}
 		catch (TriageException ex) {
 			activity.record(finding.scanId(), findingId, Level.ERROR, "triage.failed",
 					java.util.Map.of("reason", ex.code()));
+			audit.record("triage.failed", finding.ruleId(), java.util.Map.of("location", location, "reason", ex.code()));
 			throw ex;
 		}
 	}

@@ -65,7 +65,7 @@ class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, ClientRegistrationRepository registrations,
-			OrganisationAccessFilter organisationAccess) throws Exception {
+			OrganisationAccessFilter organisationAccess, AuditTrail auditTrail) throws Exception {
 		var api = PathPatternRequestMatcher.withDefaults().matcher("/api/**");
 		var internal = PathPatternRequestMatcher.withDefaults().matcher("/internal/**");
 		var logoutSuccess = new OidcClientInitiatedLogoutSuccessHandler(registrations);
@@ -93,6 +93,9 @@ class SecurityConfig {
 			.hasRole(Role.VIEWER.name())
 			.requestMatchers(HttpMethod.POST, "/api/organisation/leave")
 			.hasRole(Role.VIEWER.name())
+			// Owners: the audit trail.
+			.requestMatchers(HttpMethod.GET, "/api/organisation/audit")
+			.hasRole(Role.OWNER.name())
 			.requestMatchers("/api/organisation", "/api/organisation/**", "/api/settings/**")
 			.hasRole(Role.ADMIN.name())
 			// Reviewers: import and delete reports, run triage.
@@ -111,8 +114,8 @@ class SecurityConfig {
 			.addFilterBefore(organisationAccess, AuthorizationFilter.class)
 			.oauth2Login((login) -> login
 				.authorizationEndpoint((endpoint) -> endpoint.authorizationRequestResolver(resolver(registrations)))
-				.defaultSuccessUrl("/", true))
-			.logout((logout) -> logout.logoutSuccessHandler(logoutSuccess))
+				.successHandler(auditTrail.afterLogin()))
+			.logout((logout) -> logout.addLogoutHandler(auditTrail.onLogout()).logoutSuccessHandler(logoutSuccess))
 			.csrf((csrf) -> csrf.spa().ignoringRequestMatchers(internal))
 			.exceptionHandling((errors) -> errors
 				.defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), api)

@@ -299,6 +299,14 @@ class TriageApiTests {
 			// The gateway added the key; the agent runtime never had it.
 			assertThat(provider.authorization).isEqualTo("Bearer " + KEY);
 		}
+		// The audit trail names the agent runtime as the caller, and the triage itself.
+		assertThat(jdbc.queryForList("select actor_name from audit_event where action = 'llm.call'", String.class))
+			.isNotEmpty()
+			.containsOnly("agent-runtime");
+		assertThat(jdbc.queryForList("select details from audit_event where action in ('llm.call', 'triage.done')",
+				String.class))
+			.isNotEmpty()
+			.allSatisfy((details) -> assertThat(details).doesNotContain(KEY, "system", "prompt"));
 	}
 
 	@Test

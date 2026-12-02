@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.github.ncibioussama.triagewarden.activity.ActivityLog;
 import io.github.ncibioussama.triagewarden.activity.ActivityLog.Level;
+import io.github.ncibioussama.triagewarden.organisation.AuditLog;
 
 @Service
 class ScanService implements Findings {
@@ -38,8 +39,11 @@ class ScanService implements Findings {
 
 	private final ActivityLog activity;
 
+	private final AuditLog audit;
+
 	ScanService(ScanRepository scans, FindingRepository findings, SarifParser parser, SourceFileRepository sources,
-			SourceArchive archive, ActivityLog activity) {
+			SourceArchive archive, ActivityLog activity, AuditLog audit) {
+		this.audit = audit;
 		this.activity = activity;
 		this.scans = scans;
 		this.findings = findings;
@@ -84,6 +88,8 @@ class ScanService implements Findings {
 		else {
 			activity.record(scan.getId(), null, Level.INFO, "import.no_source", Map.of());
 		}
+		audit.record("scan.imported", scan.getName(),
+				Map.of("tool", scan.getTool(), "findings", rows.size(), "sourceFiles", files.size()));
 		return ScanView.of(scan);
 	}
 
@@ -125,8 +131,10 @@ class ScanService implements Findings {
 	@Transactional
 	void delete(UUID scanId) {
 		requireScan(scanId);
+		String name = scans.findById(scanId).map(Scan::getName).orElse(scanId.toString());
 		// The database deletes the findings of the scan with it (on delete cascade).
 		scans.deleteById(scanId);
+		audit.record("scan.deleted", name, Map.of());
 	}
 
 	private void requireScan(UUID scanId) {
