@@ -83,6 +83,7 @@ Agent security tests (Q10), by OWASP LLM risk:
 | A3 | **Isolation in the database.** Every row carries its organisation, and PostgreSQL row-level security refuses rows of another organisation, even if our code has a bug. | Automatic tests, run on every pull request, try to read, change and delete organisation A's data as organisation B, and all fail. |
 | | *Status of A3 (2026-12-02): done. Row-level security on scan, finding, source_file, triage_result, activity_event and llm_provider; limited application user; isolation tests and a guard test for new tables run on every pull request.* | |
 | A4 | **Encryption per organisation.** Each organisation has its own key for its source code and API keys. | A database copy is unreadable without the keys. Deleting an organisation's key makes its data unreadable. |
+| | *Status of A4 (2026-12-02): done for source files, code snippets and LLM API keys. Still to do: the master key in a key vault (KMS) instead of `.env`, key rotation, and deleting an organisation (which deletes its key) with F4.* | |
 | A5 | **Audit trail.** Who did what and when: logins, imports, triages, settings, LLM calls. Records can be added, never changed. | An owner sees the audit of their organisation; nobody can edit it. |
 | A6 | **Platform admin console.** Organisations, plans, usage and health. No access to client content. Admin actions are audited too. | An admin can suspend an organisation but cannot open its findings or code. |
 

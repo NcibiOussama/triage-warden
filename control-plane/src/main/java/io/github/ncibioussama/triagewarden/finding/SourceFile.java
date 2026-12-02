@@ -2,7 +2,9 @@ package io.github.ncibioussama.triagewarden.finding;
 
 import java.util.UUID;
 
+import io.github.ncibioussama.triagewarden.organisation.EncryptedText;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -20,7 +22,8 @@ class SourceFile {
 
 	private String path;
 
-	@Column(length = 600000)
+	/** Encrypted in the database with the organisation's key. */
+	@Convert(converter = EncryptedText.class)
 	private String content;
 
 	protected SourceFile() {

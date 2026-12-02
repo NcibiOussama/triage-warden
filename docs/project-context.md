@@ -61,6 +61,7 @@ These are the owner's preferences. Follow them.
 | Organisations and roles | Every user works in an organisation. Roles: owner > admin > reviewer > viewer, each with the rights of the ones below. The role is read from the database on every API request (never cached in the session), so a change counts at once. An organisation always keeps one owner. A user may be in up to 10 organisations and chooses the current one | 2026-12-02 |
 | Invitations | A link, not an email (no email sender yet): 32 random bytes, only the SHA-256 kept, 7 days, one use, only for the invited email. The secret is after `#` in the link so it never reaches a server log, and it travels in request bodies | 2026-12-02 |
 | Data isolation | PostgreSQL row-level security on every table of client data (`organisation_id`, filled in by PostgreSQL from the connection, never by our code). The application connects as a limited user `triagewarden_app` (no superuser, no BYPASSRLS, owns nothing); migrations run as the owner. Each connection taken from the pool gets `app.organisation_id` of the current request; none set means no row. Compound foreign keys keep a child row in the organisation of its parent | 2026-12-02 |
+| Encryption per organisation | Envelope encryption: each organisation has a random AES-256 data key, stored wrapped by the master key (`TRIAGEWARDEN_SECRETS_KEY`, never in the database). The data key encrypts the organisation's source files, code snippets and LLM API keys (AES-256-GCM, value tied to its organisation). Deleting the key row makes the data unreadable (crypto-shredding). Later: the master key in a key vault (KMS) | 2026-12-02 |
 | Tests with login | API tests start a real Keycloak and a real PostgreSQL with Testcontainers and log in through the Keycloak form; H2 removed | 2026-12-02 |
 | Theme scans | Clients can scan for a whole list or one item: OWASP Top 10, OWASP Top 10 for LLM Applications, OWASP API Security Top 10, CWE Top 25, and others | 2026-12-02 |
 | DAST | ZAP reports are imported and linked to code as leads for the agent; we do not attack client sites ourselves at first | 2026-12-02 |
@@ -102,8 +103,16 @@ Browser ──> console (Angular + nginx, the only published port, 127.0.0.1:420
 
 - **The AI service never has a key.** It asks the LLM gateway with a session
   token: 32 random bytes, 3 minutes, 4 calls, one provider.
-- **API keys** are encrypted with AES-256-GCM using `TRIAGEWARDEN_SECRETS_KEY`
-  from `.env`; they are write-only in the API (only the last 4 characters are
+- **Encryption per organisation:** the master key `TRIAGEWARDEN_SECRETS_KEY`
+  (from `.env`, never in the database) wraps one data key per organisation
+  (table `organisation_key`, under row-level security). The data key
+  encrypts the organisation's source files, code snippets and LLM API keys
+  with AES-256-GCM; each value is tied to its organisation and fails to
+  decrypt anywhere else. A database copy without the master key shows no
+  code and no key; deleting an organisation's key makes its data unreadable.
+  Not encrypted yet: finding messages, rule names, file paths, verdict
+  reasons and activity logs (metadata, kept readable for search).
+- **API keys** are write-only in the API (only the last 4 characters are
   shown) and never logged.
 - **SSRF:** a provider address must be HTTPS and public; it is checked when
   saved and again before each use; redirects are not followed; the Claude
@@ -143,7 +152,8 @@ Browser ──> console (Angular + nginx, the only published port, 127.0.0.1:420
   lacks the column or the policy. The tables of the platform itself
   (`organisation`, `membership`, `invitation`) have no policy: the code
   scopes them, and the platform admin console (A6) will need care there.
-- **Not done yet:** encryption per organisation (A4), audit trail (A5).
+- **Not done yet:** audit trail (A5), master key in a key vault, key
+  rotation.
 
 ## 6. The AI, in simple words
 
@@ -247,6 +257,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-01 | Closed source, hosted only, international, Claude tokens with a fee plus client keys |
 | 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
 | 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
+| 2026-12-02 | A4 encryption per organisation: wrapped data keys, source files, snippets and API keys encrypted with the organisation's key; existing data encrypted at startup |
 | 2026-12-02 | A3 isolation: row-level security, limited database user, organisation carried in LLM sessions, 12 isolation tests. Data from before organisations goes to the oldest organisation |
 | 2026-12-02 | A2 organisations and roles: create an organisation on first login, invite by link, change roles, remove and leave; console pages for onboarding, invitations and the organisation; buttons hidden by role (the server checks anyway) |
 | 2026-12-02 | Phase A started. A1 login: Keycloak 26 behind `/auth`, Spring as the OpenID Connect client (PKCE, server-side tokens, session and CSRF cookies), sign-in page in the console, sign-out ends both sessions. Sign-out answers JSON with the Keycloak address because the console posts it with the CSRF header. Tests log in for real (Testcontainers) |

@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.github.ncibioussama.triagewarden.organisation.OrganisationCipher;
+
 @Service
 class LlmProviderService implements LlmProviders {
 
@@ -20,13 +22,19 @@ class LlmProviderService implements LlmProviders {
 
 	private final LlmProviderRepository repository;
 
-	private final SecretCipher cipher;
+	/** Encrypts the API keys with the organisation's key. */
+	private final OrganisationCipher cipher;
+
+	/** Reads API keys saved before, with the master key only. */
+	private final SecretCipher legacyCipher;
 
 	private final BaseUrlPolicy baseUrlPolicy;
 
-	LlmProviderService(LlmProviderRepository repository, SecretCipher cipher, BaseUrlPolicy baseUrlPolicy) {
+	LlmProviderService(LlmProviderRepository repository, OrganisationCipher cipher, SecretCipher legacyCipher,
+			BaseUrlPolicy baseUrlPolicy) {
 		this.repository = repository;
 		this.cipher = cipher;
+		this.legacyCipher = legacyCipher;
 		this.baseUrlPolicy = baseUrlPolicy;
 	}
 
@@ -111,7 +119,7 @@ class LlmProviderService implements LlmProviders {
 		catch (SettingsException ex) {
 			throw new AddressRefusedException(ex.code());
 		}
-		String apiKey = provider.getApiKeyCiphertext() == null ? null : cipher.decrypt(provider.getApiKeyCiphertext());
+		String apiKey = decryptKey(provider.getApiKeyCiphertext());
 		return new LlmProviderAccess(provider.getId(), provider.getName(), provider.getKind(), provider.getBaseUrl(),
 				provider.getModel(), apiKey);
 	}
@@ -138,6 +146,13 @@ class LlmProviderService implements LlmProviders {
 		String key = apiKey.trim();
 		String last4 = key.length() >= MIN_KEY_LENGTH_FOR_HINT ? key.substring(key.length() - 4) : null;
 		provider.setApiKey(cipher.encrypt(key), last4);
+	}
+
+	private String decryptKey(String stored) {
+		if (stored == null) {
+			return null;
+		}
+		return OrganisationCipher.isEncrypted(stored) ? cipher.decrypt(stored) : legacyCipher.decrypt(stored);
 	}
 
 	private static boolean hasText(String value) {

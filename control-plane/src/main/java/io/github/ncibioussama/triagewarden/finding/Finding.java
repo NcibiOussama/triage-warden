@@ -2,7 +2,9 @@ package io.github.ncibioussama.triagewarden.finding;
 
 import java.util.UUID;
 
+import io.github.ncibioussama.triagewarden.organisation.EncryptedText;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -39,6 +41,8 @@ class Finding {
 	@Column(name = "end_line")
 	private Integer endLine;
 
+	/** Code from the report: encrypted in the database with the organisation's key. */
+	@Convert(converter = EncryptedText.class)
 	private String snippet;
 
 	protected Finding() {
