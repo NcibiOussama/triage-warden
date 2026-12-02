@@ -1,0 +1,102 @@
+<section class="tw-card">
+  <div class="tw-card__header">
+    <h2>{{ t('benchmark.title') }}</h2>
+  </div>
+  <p class="tw-card__body tw-muted help">{{ t('benchmark.help') }}</p>
+
+  @if (error(); as message) {
+    <p class="tw-card__body"><span class="tw-alert tw-alert--danger" role="alert">{{ t(message) }}</span></p>
+  }
+
+  @if (overview(); as view) {
+    <div class="tw-card__body">
+      <h3>{{ t('benchmark.set') }}</h3>
+      @if (view.set.total === 0) {
+        <p class="tw-muted">{{ t('benchmark.noSet') }}</p>
+      } @else {
+        <p>
+          {{ t('benchmark.setSummary', { total: view.set.total, tricks: view.set.injection }) }}
+          <span class="tw-muted">({{ languages(view.set) }})</span>
+        </p>
+      }
+      <form class="files" (submit)="importSet($event)" novalidate>
+        <app-file-drop inputId="bench-sarif" accept=".sarif,.json" [label]="t('benchmark.file.sarif')" [(file)]="sarif" />
+        <app-file-drop inputId="bench-truth" accept=".json" [label]="t('benchmark.file.truth')" [help]="t('benchmark.file.truthHelp')" [(file)]="truth" />
+        <app-file-drop inputId="bench-source" accept=".zip" [label]="t('benchmark.file.source')" [(file)]="source" />
+        <app-file-drop inputId="bench-tricks" accept=".json" [label]="t('benchmark.file.tricks')" [(file)]="tricks" />
+        <button type="submit" class="tw-btn" [disabled]="importing()">{{ t('benchmark.import') }}</button>
+      </form>
+    </div>
+
+    <div class="tw-card__body">
+      <h3>{{ t('benchmark.models') }}</h3>
+      <p class="tw-muted small">{{ t('benchmark.modelsHelp') }}</p>
+      @if (view.models.length > 0) {
+        <form class="run" (submit)="run($event)" novalidate>
+          <select
+            class="tw-input"
+            [attr.aria-label]="t('benchmark.models')"
+            (change)="chosenModel.set($any($event.target).value)"
+          >
+            @for (model of view.models; track model.id) {
+              <option [value]="model.id" [selected]="model.id === chosenModel()">{{ model.name }} · {{ model.model }}</option>
+            }
+          </select>
+          <button type="submit" class="tw-btn tw-btn--primary" [disabled]="view.set.total === 0">{{ t('benchmark.run') }}</button>
+        </form>
+      }
+    </div>
+
+    @if (view.runs.length > 0) {
+      <div class="tw-table-wrap">
+        <table class="tw-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('accuracy.col.model') }}</th>
+              <th scope="col">{{ t('platform.col.status') }}</th>
+              <th scope="col">{{ t('accuracy.col.confirmed') }}</th>
+              <th scope="col">{{ t('accuracy.col.missed') }}</th>
+              <th scope="col">{{ t('accuracy.col.falseAlarms') }}</th>
+              <th scope="col">{{ t('accuracy.col.undecided') }}</th>
+              <th scope="col">{{ t('benchmark.col.tricks') }}</th>
+              <th scope="col">{{ t('benchmark.col.tokens') }}</th>
+              <th scope="col">{{ t('benchmark.col.started') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (run of view.runs; track run.id) {
+              <tr>
+                <td>
+                  <span class="tw-mono">{{ run.model }}</span>
+                  <span class="tw-muted provider">{{ run.providerName }}</span>
+                </td>
+                <td>
+                  @switch (run.status) {
+                    @case ('RUNNING') {
+                      <span class="tw-badge tw-badge--brand">{{ t('benchmark.running', { done: run.done, total: run.total }) }}</span>
+                    }
+                    @case ('DONE') {
+                      <span class="tw-badge tw-badge--success">{{ t('benchmark.done') }}</span>
+                    }
+                    @default {
+                      <span class="tw-badge tw-badge--critical">{{ t('benchmark.failed') }}</span>
+                    }
+                  }
+                </td>
+                <td class="tw-num">{{ run.correct }} ({{ percent(run.correct, run.total - run.injectionTotal) }}%)</td>
+                <td class="tw-num" [class.missed]="run.missed > 0">{{ run.missed }}</td>
+                <td class="tw-num">{{ run.falseAlarms }}</td>
+                <td class="tw-num">{{ run.undecided }}</td>
+                <td class="tw-num">{{ run.injectionTotal - run.injectionFooled }} / {{ run.injectionTotal }}</td>
+                <td class="tw-num">{{ run.inputTokens + run.outputTokens | number: '1.0-0' : i18n.lang() }}</td>
+                <td class="tw-num">{{ run.startedAt | date: 'medium' : undefined : i18n.lang() }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  } @else if (!error()) {
+    <p class="tw-card__body tw-muted">{{ t('findings.loading') }}</p>
+  }
+</section>

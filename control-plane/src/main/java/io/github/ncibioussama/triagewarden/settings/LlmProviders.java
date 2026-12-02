@@ -1,5 +1,6 @@
 package io.github.ncibioussama.triagewarden.settings;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +18,13 @@ public interface LlmProviders {
 	Optional<LlmProviderAccess> defaultProvider();
 
 	Optional<LlmProviderAccess> find(UUID id);
+
+	/** The providers of the current organisation, without any key, oldest first. */
+	List<Choice> choices();
+
+	/** A provider to choose from: no key, no address. */
+	record Choice(UUID id, String name, String model) {
+	}
 
 	/** The address of a provider no longer passes the safety rules. */
 	class AddressRefusedException extends RuntimeException {

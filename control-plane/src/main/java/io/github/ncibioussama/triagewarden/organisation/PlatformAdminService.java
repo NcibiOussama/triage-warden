@@ -49,7 +49,7 @@ class PlatformAdminService {
 	/** One organisation, as a platform admin sees it: no content, counts only. */
 	record OrganisationUsage(UUID id, String name, Instant createdAt, boolean suspended, int members,
 			List<String> owners, long reports, long findings, long triages, long llmCalls30Days,
-			Instant lastActivity, long tokensThisMonth, long monthlyTokenLimit, boolean ownLimit) {
+			Instant lastActivity, long tokensThisMonth, long monthlyTokenLimit, boolean ownLimit, boolean platform) {
 	}
 
 	record PlatformSummary(long organisations, long suspended, long people, long reports, long llmCalls30Days) {
@@ -148,7 +148,8 @@ class PlatformAdminService {
 					lastActivity(),
 					count("select coalesce(sum(input_tokens + output_tokens), 0) from llm_usage "
 							+ "where at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'"),
-					limits.monthlyTokenLimit(organisation.getId()), organisation.getMonthlyTokenLimit() != null);
+					limits.monthlyTokenLimit(organisation.getId()), organisation.getMonthlyTokenLimit() != null,
+					organisation.isPlatform());
 		}
 	}
 

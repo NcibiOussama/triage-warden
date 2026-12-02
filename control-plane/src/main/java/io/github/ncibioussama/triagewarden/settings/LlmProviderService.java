@@ -116,6 +116,15 @@ class LlmProviderService implements LlmProviders {
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<Choice> choices() {
+		return repository.findAllByOrderByCreatedAtAsc()
+			.stream()
+			.map((provider) -> new Choice(provider.getId(), provider.getName(), provider.getModel()))
+			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<LlmProviderAccess> defaultProvider() {
 		return repository.findAll().stream().filter(LlmProvider::isDefault).findFirst().map(this::access);
 	}

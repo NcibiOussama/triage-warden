@@ -1,0 +1,53 @@
+.help {
+  margin: 0;
+  font-size: var(--tw-text-sm);
+}
+
+h3 {
+  margin: 0 0 var(--tw-space-2);
+  font-size: var(--tw-text-md);
+}
+
+.small {
+  font-size: var(--tw-text-sm);
+}
+
+.files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 24rem));
+  gap: var(--tw-space-4);
+  align-items: start;
+  margin-top: var(--tw-space-4);
+}
+
+.files .tw-btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.run {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tw-space-3);
+  align-items: center;
+}
+
+.run .tw-input {
+  max-width: 24rem;
+}
+
+.provider {
+  display: block;
+  font-size: var(--tw-text-xs);
+}
+
+.missed {
+  color: var(--tw-critical);
+  font-weight: 600;
+}
+
+@media (max-width: 48rem) {
+  .files {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

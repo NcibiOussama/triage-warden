@@ -96,3 +96,21 @@ measure what the model does with the snippet only.
 
 Results worth keeping are written by hand in [baselines/](baselines), one file
 per run, so later changes have something to beat.
+
+## In the platform (model benchmark)
+
+The same sample also feeds the benchmark inside the platform (roadmap D1b),
+which ranks the candidate models for every client. As a platform admin, on
+the Platform page, section **Model benchmark**, import:
+
+| Field | File |
+|---|---|
+| Scanner report | `evals/data/sample/sample.sarif` |
+| Right answers | `evals/data/sample/truth.json` |
+| Source code | `evals/data/sample/source.zip` |
+| Trick cases | `evals/injection_cases.json` |
+
+Then add the candidate models as LLM providers of the "Triage Warden
+benchmark" organisation (choose it in the side bar, then Settings) and press
+**Run the benchmark**. OWASP Benchmark stays out of Git and out of the images:
+it is imported as data.

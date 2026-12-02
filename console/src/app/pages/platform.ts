@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 
 import { MessageKey } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
+import { BenchmarkAdmin } from './benchmark-admin';
 import { organisationError } from './organisation-errors';
 
 interface OrganisationUsage {
@@ -38,7 +39,7 @@ interface PlatformSummary {
  */
 @Component({
   selector: 'app-platform-page',
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, BenchmarkAdmin],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
@@ -163,6 +164,8 @@ interface PlatformSummary {
         <p class="tw-card__body tw-muted">{{ t('findings.loading') }}</p>
       }
     </section>
+
+    <app-benchmark-admin />
   `,
   styles: `
     :host {

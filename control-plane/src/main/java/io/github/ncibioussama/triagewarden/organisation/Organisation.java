@@ -24,6 +24,9 @@ class Organisation {
 	@Column(name = "suspended_at")
 	private Instant suspendedAt;
 
+	/** The platform's own organisation (benchmark); never a client. */
+	private boolean platform;
+
 	/** Set by a platform admin; null: the default limit of the configuration. */
 	@Column(name = "monthly_token_limit")
 	private Long monthlyTokenLimit;
@@ -63,6 +66,14 @@ class Organisation {
 
 	void resume() {
 		this.suspendedAt = null;
+	}
+
+	boolean isPlatform() {
+		return platform;
+	}
+
+	void markAsPlatform() {
+		this.platform = true;
 	}
 
 	Long getMonthlyTokenLimit() {
