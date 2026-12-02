@@ -38,7 +38,13 @@ describe('SettingsPage', () => {
     element = fixture.nativeElement as HTMLElement;
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // The accuracy card asks for its numbers once it is drawn.
+    for (const request of http.match('/api/reviews/accuracy')) {
+      request.flush([]);
+    }
+    http.verify();
+  });
 
   async function loaded(providers: unknown[] = [GROQ]): Promise<void> {
     http.expectOne({ method: 'GET', url: API }).flush(providers);
@@ -244,5 +250,18 @@ describe('SettingsPage', () => {
     expect((other.nativeElement as HTMLElement).textContent).not.toContain('LLM providers');
     expect((other.nativeElement as HTMLElement).textContent).toContain('Language');
     http.expectNone(API);
+  });
+
+  it('shows the accuracy of each model on the code of the organisation', async () => {
+    await loaded();
+    http.expectOne('/api/reviews/accuracy').flush([
+      { model: 'gpt-oss-120b', providerName: 'Groq', reviewed: 10, confirmed: 8, missedVulnerabilities: 1, falseAlarms: 1, undecided: 0 },
+    ]);
+    await fixture.whenStable();
+
+    const row = element.querySelector('app-model-accuracy tbody tr')!;
+    expect(row.textContent).toContain('gpt-oss-120b');
+    expect(row.textContent).toContain('8 (80%)');
+    expect(row.querySelector('.missed')!.textContent).toContain('1');
   });
 });

@@ -102,3 +102,17 @@ td code {
 
 
 }
+
+/* The review of a verdict by a person. */
+.reviewed {
+  color: var(--tw-success);
+}
+
+.reviewed.rejected {
+  color: var(--tw-critical);
+}
+
+.review [aria-pressed='true'] {
+  color: var(--tw-text);
+  box-shadow: inset 0 -2px 0 var(--tw-accent);
+}

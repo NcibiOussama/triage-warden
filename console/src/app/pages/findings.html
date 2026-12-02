@@ -151,11 +151,33 @@
                             {{ t('triage.by', { model: verdict.model }) }}.
                             {{ t(contextLabel(verdict), { lines: verdict.contextLines }) }}.
                           </p>
+                          @if (verdict.review; as done) {
+                            <p class="small reviewed" [class.rejected]="!done.confirmed">
+                              {{ t(done.confirmed ? 'review.confirmedBy' : 'review.correctedBy', {
+                                reviewer: done.reviewer,
+                                verdict: t(verdictLabel(done.correctVerdict)),
+                              }) }}
+                            </p>
+                          }
+                          @if (canReview()) {
+                            <div class="row review" role="group" [attr.aria-label]="t('review.group')">
+                              @for (choice of reviewChoices(verdict.verdict); track choice.correct) {
+                                <button
+                                  type="button"
+                                  class="tw-btn tw-btn--ghost tw-btn--sm"
+                                  [attr.aria-pressed]="verdict.review?.correctVerdict === choice.correct"
+                                  (click)="review(finding, choice.correct)"
+                                >
+                                  {{ t(choice.label) }}
+                                </button>
+                              }
+                            </div>
+                          }
                         }
                         @if (canReview()) {
                         <button
                           type="button"
-                          class="tw-btn tw-btn--sm"
+                          class="tw-btn tw-btn--sm triage-run"
                           [disabled]="triaging()[finding.id]"
                           (click)="triage(finding)"
                         >

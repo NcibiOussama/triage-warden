@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 
 import { AuthService } from '../auth';
+import { ModelAccuracyCard } from './model-accuracy';
 import { MessageKey, en } from '../i18n/en';
 import { I18n, LANGUAGES, Lang } from '../i18n/i18n';
 import { THEMES, Theme, ThemeService } from '../theme';
@@ -54,6 +55,7 @@ const KINDS: readonly Kind[] = ['OPENAI_COMPATIBLE', 'ANTHROPIC'];
 const API = '/api/settings/llm-providers';
 
 @Component({
+  imports: [ModelAccuracyCard],
   selector: 'app-settings-page',
   templateUrl: './settings.html',
   styleUrl: './settings.css',

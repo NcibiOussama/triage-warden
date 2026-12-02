@@ -44,6 +44,23 @@ interface Triage {
   model: string;
   contextKind: string;
   contextLines: number;
+  /** The newest review of this verdict by a person, or null. */
+  review: Review | null;
+}
+
+type Decided = 'TRUE_POSITIVE' | 'FALSE_POSITIVE';
+
+interface Review {
+  correctVerdict: Decided;
+  confirmed: boolean;
+  reviewer: string;
+  at: string;
+}
+
+/** The two review buttons of a verdict, worded for that verdict. */
+interface ReviewChoice {
+  correct: Decided;
+  label: MessageKey;
 }
 
 const VERDICT_BADGES: Record<Verdict, string> = {
@@ -143,6 +160,42 @@ export class FindingsPage {
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(date);
+  }
+
+  /**
+   * Confirm or reject for a decided verdict; for an undecided one, the two
+   * possible answers. The reviewer always gives the right answer.
+   */
+  protected reviewChoices(verdict: Verdict): ReviewChoice[] {
+    switch (verdict) {
+      case 'TRUE_POSITIVE':
+        return [
+          { correct: 'TRUE_POSITIVE', label: 'review.confirm' },
+          { correct: 'FALSE_POSITIVE', label: 'review.rejectNotReal' },
+        ];
+      case 'FALSE_POSITIVE':
+        return [
+          { correct: 'FALSE_POSITIVE', label: 'review.confirm' },
+          { correct: 'TRUE_POSITIVE', label: 'review.rejectReal' },
+        ];
+      default:
+        return [
+          { correct: 'TRUE_POSITIVE', label: 'review.real' },
+          { correct: 'FALSE_POSITIVE', label: 'review.notReal' },
+        ];
+    }
+  }
+
+  protected review(finding: { id: string }, correct: Decided): void {
+    this.triageErrors.update(({ [finding.id]: _old, ...others }) => others);
+    this.http.post<Review>(`/api/findings/${finding.id}/review`, { correctVerdict: correct }).subscribe({
+      next: (review) =>
+        this.verdicts.update((verdicts) => ({
+          ...verdicts,
+          [finding.id]: { ...verdicts[finding.id], review },
+        })),
+      error: () => this.triageErrors.update((errors) => ({ ...errors, [finding.id]: 'review.failed' })),
+    });
   }
 
   protected verdictBadge(verdict: Verdict): string {

@@ -302,7 +302,7 @@ describe('FindingsPage', () => {
     expect(cell.textContent).toContain('By test-model');
     expect(cell.querySelector('.reason')!.textContent).toContain('<b onclick="x()">click</b>');
     expect(cell.querySelector('b')).toBeNull();
-    expect(cell.querySelector('button')!.textContent).toContain('Triage again');
+    expect(cell.querySelector('.triage-run')!.textContent).toContain('Triage again');
   });
 
   it('triages a finding and shows the verdict in the language of the user', async () => {
@@ -390,5 +390,39 @@ describe('FindingsPage', () => {
     expect(element.querySelector('app-file-drop')).toBeNull();
     expect(element.textContent).not.toContain('Delete this report');
     expect(element.querySelectorAll('tbody button')).toHaveLength(0);
+  });
+
+  it('lets a reviewer reject a verdict, and shows who corrected it', async () => {
+    const verdict = {
+      findingId: 'a', verdict: 'TRUE_POSITIVE', confidence: 90, reason: 'r', model: 'm',
+      contextKind: 'method', contextLines: 10, review: null,
+    };
+    await loaded([SCAN], FINDINGS, [verdict]);
+
+    const reject = Array.from(element.querySelectorAll<HTMLButtonElement>('.review button')).find(
+      (b) => b.textContent!.trim() === 'Reject: not a vulnerability',
+    )!;
+    reject.click();
+    const request = http.expectOne({ method: 'POST', url: '/api/findings/a/review' });
+    expect(request.request.body).toEqual({ correctVerdict: 'FALSE_POSITIVE' });
+    request.flush({ correctVerdict: 'FALSE_POSITIVE', confirmed: false, reviewer: 'ada@example.test', at: '2026-12-02T10:00:00Z' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.reviewed')!.textContent).toContain('Corrected by ada@example.test: False positive');
+    expect(reject.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('hides the review buttons from a viewer', async () => {
+    const verdict = {
+      findingId: 'a', verdict: 'FALSE_POSITIVE', confidence: 90, reason: 'r', model: 'm',
+      contextKind: 'method', contextLines: 10,
+      review: { correctVerdict: 'FALSE_POSITIVE', confirmed: true, reviewer: 'bob@example.test', at: '2026-12-02T10:00:00Z' },
+    };
+    await loaded([SCAN], FINDINGS, [verdict]);
+    signInAs('VIEWER');
+    await fixture.whenStable();
+
+    expect(element.querySelectorAll('.review button')).toHaveLength(0);
+    expect(element.querySelector('.reviewed')!.textContent).toContain('Confirmed by bob@example.test');
   });
 });
