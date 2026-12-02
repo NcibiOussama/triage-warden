@@ -64,7 +64,7 @@ class TriageService {
 	 * The same path with a chosen provider instead of the default one: used by
 	 * the benchmark, so it measures exactly what clients get.
 	 */
-	TriageView triage(FindingSnapshot finding, String language, LlmProviderAccess chosen) {
+	TriageView triage(FindingSnapshot finding, String language, ChosenProvider chosen) {
 		UUID findingId = finding.id();
 		String location = finding.filePath() == null ? "?"
 				: finding.filePath() + (finding.startLine() == null ? "" : ":" + finding.startLine());
@@ -86,17 +86,28 @@ class TriageService {
 		}
 	}
 
-	private TriageView run(FindingSnapshot finding, String language, LlmProviderAccess chosen) {
+	/**
+	 * A provider chosen instead of the default one, and the organisation that
+	 * owns it: the benchmark (the platform's own) or a qualification (a client's).
+	 */
+	record ChosenProvider(LlmProviderAccess access, UUID organisationId) {
+	}
+
+	private TriageView run(FindingSnapshot finding, String language, ChosenProvider chosen) {
 		UUID findingId = finding.id();
-		LlmProviderAccess provider = chosen != null ? chosen : defaultProvider();
-		// A quick refusal with a clear message; the gateway checks each call again.
-		if (gateway.tokensLeftThisMonth() <= 0) {
+		LlmProviderAccess provider = chosen != null ? chosen.access() : defaultProvider();
+		UUID providerOrganisation = chosen != null ? chosen.organisationId()
+				: io.github.ncibioussama.triagewarden.organisation.OrganisationContext.current().orElseThrow();
+		// A quick refusal with a clear message; the gateway checks each call again,
+		// on the meter of the provider's organisation.
+		if (chosen == null && gateway.tokensLeftThisMonth() <= 0) {
 			throw new TriageException(HttpStatus.TOO_MANY_REQUESTS, "budget_exceeded");
 		}
 
 		TriageAnswer answer;
 		try {
-			answer = agentRuntime.triage(new TriageRequest(gateway.openSession(provider.id(), finding.scanId(), findingId),
+			answer = agentRuntime.triage(new TriageRequest(
+					gateway.openSession(providerOrganisation, provider.id(), finding.scanId(), findingId),
 					"fr".equals(language) ? "fr" : "en", finding.ruleId(), finding.message(),
 					finding.severity().name(), finding.filePath(), finding.startLine(), finding.endLine(),
 					finding.snippet(), finding.sourceContent()));

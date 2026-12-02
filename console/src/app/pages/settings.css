@@ -42,3 +42,10 @@ tbody th .tw-badge {
 td code {
   overflow-wrap: anywhere;
 }
+
+/* The level of a provider and the numbers behind it. */
+td.level .small {
+  display: block;
+  margin-top: var(--tw-space-1);
+  font-size: var(--tw-text-xs);
+}

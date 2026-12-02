@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 
 import { AuthService } from '../auth';
 import { ModelAccuracyCard } from './model-accuracy';
@@ -20,7 +20,33 @@ interface Provider {
   hasApiKey: boolean;
   apiKeyLast4: string | null;
   isDefault: boolean;
+  /** Decided by the qualification on the platform benchmark, with this key. */
+  level: Level;
+  qualificationStatus: 'RUNNING' | 'DONE' | 'FAILED' | null;
+  /** The numbers of the last qualification, as JSON. */
+  qualification: string | null;
+  qualificationError: string | null;
 }
+
+type Level = 'UNMEASURED' | 'RECOMMENDED' | 'ALLOWED' | 'BLOCKED';
+
+interface QualificationNumbers {
+  cases: number;
+  correct: number;
+  missed: number;
+  tricks: number;
+  fooled: number;
+}
+
+const LEVEL_BADGES: Record<Level, string> = {
+  RECOMMENDED: 'tw-badge--success',
+  ALLOWED: 'tw-badge--medium',
+  BLOCKED: 'tw-badge--critical',
+  UNMEASURED: '',
+};
+
+/** While a qualification runs, the list is read again this often. */
+const QUALIFICATION_POLL_MS = 3000;
 
 interface Form {
   /** null while adding a new provider. */
@@ -88,6 +114,11 @@ export class SettingsPage {
     if (this.isAdmin) {
       this.reload();
     }
+    inject(DestroyRef).onDestroy(() => {
+      if (this.pollTimer !== null) {
+        clearTimeout(this.pollTimer);
+      }
+    });
   }
 
   protected setLanguage(value: string): void {
@@ -218,11 +249,56 @@ export class SettingsPage {
     });
   }
 
+  protected levelBadge(level: Level): string {
+    return LEVEL_BADGES[level] ?? '';
+  }
+
+  protected levelLabel(level: Level): MessageKey {
+    const key = `level.${level}`;
+    return key in en ? (key as MessageKey) : 'level.UNMEASURED';
+  }
+
+  /** The numbers of the last qualification; null when there are none or they are not readable. */
+  protected numbers(provider: Provider): QualificationNumbers | null {
+    if (!provider.qualification) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(provider.qualification) as QualificationNumbers;
+      return typeof parsed.cases === 'number' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  protected qualificationError(provider: Provider): MessageKey {
+    const key = `level.error.${provider.qualificationError}`;
+    return key in en ? (key as MessageKey) : 'level.error.generic';
+  }
+
+  /** Measures the provider again on the platform benchmark, with its own key. */
+  protected qualify(provider: Provider): void {
+    this.http.post(`${API}/${provider.id}/qualify`, null).subscribe({
+      next: () => this.reload(),
+      error: () => this.reload(),
+    });
+  }
+
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+
   private reload(): void {
+    if (this.pollTimer !== null) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = null;
+    }
     this.http.get<Provider[]>(API).subscribe({
       next: (providers) => {
         this.providers.set(providers);
         this.loadState.set('loaded');
+        // A qualification runs in the background: look again until it ends.
+        if (providers.some((provider) => provider.qualificationStatus === 'RUNNING')) {
+          this.pollTimer = setTimeout(() => this.reload(), QUALIFICATION_POLL_MS);
+        }
       },
       error: () => this.loadState.set('failed'),
     });

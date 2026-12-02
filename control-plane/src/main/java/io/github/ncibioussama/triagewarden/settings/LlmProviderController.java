@@ -51,6 +51,12 @@ class LlmProviderController {
 		service.delete(id);
 	}
 
+	/** Measures the provider again on the platform benchmark, with its own key. */
+	@PostMapping("/{id}/qualify")
+	LlmProviderView qualify(@PathVariable UUID id) {
+		return service.qualifyAgain(id);
+	}
+
 	@PostMapping("/{id}/default")
 	LlmProviderView makeDefault(@PathVariable UUID id) {
 		return service.makeDefault(id);

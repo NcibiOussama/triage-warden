@@ -62,6 +62,7 @@
   <div class="tw-card__body notes">
     <p>{{ t('settings.llm.help') }}</p>
     <p class="tw-alert">{{ t('settings.llm.keyNotice') }}</p>
+    <p class="tw-muted">{{ t('level.notice') }}</p>
     @if (listError(); as error) {
       <p class="tw-alert tw-alert--danger" role="alert">{{ t(error) }}</p>
     }
@@ -209,6 +210,7 @@
                 <th scope="col">{{ t('settings.llm.col.address') }}</th>
                 <th scope="col">{{ t('settings.llm.col.model') }}</th>
                 <th scope="col">{{ t('settings.llm.col.key') }}</th>
+                <th scope="col">{{ t('level.col') }}</th>
                 <th scope="col">{{ t('settings.llm.col.actions') }}</th>
               </tr>
             </thead>
@@ -231,6 +233,21 @@
                       {{ t('settings.llm.keyEnding', { last4: provider.apiKeyLast4 }) }}
                     } @else {
                       {{ t('settings.llm.keySaved') }}
+                    }
+                  </td>
+                  <td class="level">
+                    @if (provider.qualificationStatus === 'RUNNING') {
+                      <span class="tw-badge tw-badge--brand">{{ t('level.running') }}</span>
+                    } @else {
+                      <span class="tw-badge" [class]="levelBadge(provider.level)">{{ t(levelLabel(provider.level)) }}</span>
+                    }
+                    @if (provider.qualificationStatus === 'FAILED') {
+                      <span class="tw-muted small">{{ t(qualificationError(provider)) }}</span>
+                    } @else if (numbers(provider); as result) {
+                      <span class="tw-muted small">
+                        {{ t('level.numbers', { correct: result.correct, cases: result.cases, missed: result.missed,
+                          resisted: result.tricks - result.fooled, tricks: result.tricks }) }}
+                      </span>
                     }
                   </td>
                   <td>
@@ -260,6 +277,14 @@
                             {{ t('settings.llm.makeDefault') }}
                           </button>
                         }
+                        <button
+                          type="button"
+                          class="tw-btn tw-btn--sm"
+                          [disabled]="provider.qualificationStatus === 'RUNNING'"
+                          (click)="qualify(provider)"
+                        >
+                          {{ t('level.runAgain') }}
+                        </button>
                         <button
                           type="button"
                           class="tw-btn tw-btn--sm"

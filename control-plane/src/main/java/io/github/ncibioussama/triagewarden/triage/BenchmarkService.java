@@ -264,7 +264,8 @@ class BenchmarkService {
 		}
 		else {
 			try {
-				TriageResult.TriageView view = triage.triage(finding, "en", provider);
+				TriageResult.TriageView view = triage.triage(finding, "en",
+						new TriageService.ChosenProvider(provider, OrganisationContext.current().orElseThrow()));
 				verdict = view.verdict();
 				confidence = view.confidence();
 				outcome = outcome(benchmarkCase, verdict);

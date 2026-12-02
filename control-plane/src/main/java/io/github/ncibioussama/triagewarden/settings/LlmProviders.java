@@ -26,6 +26,23 @@ public interface LlmProviders {
 	record Choice(UUID id, String name, String model) {
 	}
 
+	/**
+	 * Published after a provider of an organisation was added, or its key,
+	 * model or address changed, or an admin asked to measure it again: the
+	 * qualification listens to it.
+	 */
+	record QualificationWanted(UUID organisationId, UUID providerId) {
+	}
+
+	/** The qualification of a provider of the current organisation started. */
+	void qualificationStarted(UUID providerId);
+
+	/** Its result: the level and the numbers behind it (JSON). */
+	void qualificationDone(UUID providerId, String level, String numbers);
+
+	/** It could not run (for example: no benchmark set, or the token limit). */
+	void qualificationFailed(UUID providerId, String code);
+
 	/** The address of a provider no longer passes the safety rules. */
 	class AddressRefusedException extends RuntimeException {
 

@@ -58,20 +58,30 @@ class LlmSessions implements LlmGateway {
 	 * organisation is the one of the request that opened the session: the
 	 * agent runtime's calls work for it, and for it only.
 	 */
-	record SessionInfo(UUID organisationId, UUID providerId, UUID scanId, UUID findingId) {
+	record SessionInfo(UUID organisationId, UUID providerOrganisationId, UUID providerId, UUID scanId,
+			UUID findingId) {
 	}
 
 	@Override
 	public String openSession(UUID providerId, UUID scanId, UUID findingId) {
+		return openSession(currentOrganisation(), providerId, scanId, findingId);
+	}
+
+	private static UUID currentOrganisation() {
+		return OrganisationContext.current()
+			.orElseThrow(() -> new IllegalStateException("A session is opened only for an organisation"));
+	}
+
+	@Override
+	public String openSession(UUID providerOrganisationId, UUID providerId, UUID scanId, UUID findingId) {
 		Instant now = clock.instant();
 		sessions.values().removeIf((session) -> !session.expiresAt().isAfter(now));
 		// 32 random bytes: impossible to guess.
 		byte[] bytes = new byte[32];
 		random.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-		UUID organisationId = OrganisationContext.current()
-			.orElseThrow(() -> new IllegalStateException("A session is opened only for an organisation"));
-		sessions.put(token, new Session(new SessionInfo(organisationId, providerId, scanId, findingId),
+		sessions.put(token, new Session(
+				new SessionInfo(currentOrganisation(), providerOrganisationId, providerId, scanId, findingId),
 				now.plus(LIFETIME), MAX_CALLS));
 		return token;
 	}

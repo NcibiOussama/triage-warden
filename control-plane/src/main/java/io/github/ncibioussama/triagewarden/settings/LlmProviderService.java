@@ -5,11 +5,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.github.ncibioussama.triagewarden.organisation.OrganisationCipher;
+import io.github.ncibioussama.triagewarden.organisation.OrganisationContext;
 import io.github.ncibioussama.triagewarden.organisation.AuditLog;
 import java.util.Map;
 
@@ -34,9 +36,12 @@ class LlmProviderService implements LlmProviders {
 
 	private final AuditLog audit;
 
+	private final ApplicationEventPublisher events;
+
 	LlmProviderService(LlmProviderRepository repository, OrganisationCipher cipher, SecretCipher legacyCipher,
-			BaseUrlPolicy baseUrlPolicy, AuditLog audit) {
+			BaseUrlPolicy baseUrlPolicy, AuditLog audit, ApplicationEventPublisher events) {
 		this.audit = audit;
+		this.events = events;
 		this.repository = repository;
 		this.cipher = cipher;
 		this.legacyCipher = legacyCipher;
@@ -62,6 +67,7 @@ class LlmProviderService implements LlmProviders {
 		// The first provider becomes the default one.
 		provider.setDefault(repository.count() == 0);
 		LlmProvider saved = repository.save(provider);
+		requestQualification(saved);
 		// The address and model, never the key.
 		audit.record("provider.created", saved.getName(), Map.of("kind", saved.getKind().name(), "address",
 				saved.getBaseUrl(), "model", saved.getModel(), "withKey", saved.getApiKeyCiphertext() != null));
@@ -74,6 +80,7 @@ class LlmProviderService implements LlmProviders {
 		requireFreeName(request.name(), id);
 		String baseUrl = checkAddress(request);
 		boolean addressChanged = !baseUrl.equals(provider.getBaseUrl());
+		boolean modelChanged = !request.model().trim().equals(provider.getModel());
 		// A stored key must never follow a new address: otherwise, changing the
 		// address would send the key to another server.
 		if (addressChanged && provider.getApiKeyCiphertext() != null && !hasText(request.apiKey())) {
@@ -86,6 +93,11 @@ class LlmProviderService implements LlmProviders {
 		boolean keyChanged = hasText(request.apiKey());
 		if (keyChanged) {
 			storeKey(provider, request.apiKey());
+		}
+		// What was measured no longer applies to another key, model or address.
+		if (keyChanged || addressChanged || modelChanged) {
+			provider.forgetQualification();
+			requestQualification(provider);
 		}
 		audit.record("provider.updated", provider.getName(), Map.of("address", provider.getBaseUrl(), "model",
 				provider.getModel(), "addressChanged", addressChanged, "keyChanged", keyChanged));
@@ -112,6 +124,42 @@ class LlmProviderService implements LlmProviders {
 		repository.findAll().forEach((provider) -> provider.setDefault(provider.getId().equals(id)));
 		audit.record("provider.default", chosen.getName(), Map.of());
 		return LlmProviderView.of(chosen);
+	}
+
+	/** Measures a provider again (Settings, "Run again"). */
+	@Transactional
+	LlmProviderView qualifyAgain(UUID id) {
+		LlmProvider provider = require(id);
+		requestQualification(provider);
+		return LlmProviderView.of(provider);
+	}
+
+	/** Runs after the commit, so the qualification sees the saved provider. */
+	private void requestQualification(LlmProvider provider) {
+		events.publishEvent(new QualificationWanted(
+				OrganisationContext.current().orElseThrow(), provider.getId()));
+	}
+
+	@Override
+	@Transactional
+	public void qualificationStarted(UUID providerId) {
+		repository.findById(providerId).ifPresent(LlmProvider::qualifying);
+	}
+
+	@Override
+	@Transactional
+	public void qualificationDone(UUID providerId, String level, String numbers) {
+		repository.findById(providerId).ifPresent((provider) -> {
+			provider.qualified(level, numbers, Instant.now());
+			audit.recordSystem("platform", "provider.qualified", provider.getName(),
+					Map.of("model", provider.getModel(), "level", level));
+		});
+	}
+
+	@Override
+	@Transactional
+	public void qualificationFailed(UUID providerId, String code) {
+		repository.findById(providerId).ifPresent((provider) -> provider.qualificationFailed(code));
 	}
 
 	@Override

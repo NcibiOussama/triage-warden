@@ -267,4 +267,44 @@ describe('SettingsPage', () => {
     expect(row.textContent).toContain('8 (80%)');
     expect(row.querySelector('.missed')!.textContent).toContain('1');
   });
+
+  it('shows the level of each provider with the numbers behind it', async () => {
+    await loaded([
+      { ...GROQ, level: 'RECOMMENDED', qualificationStatus: 'DONE',
+        qualification: '{"cases":13,"correct":12,"missed":0,"tricks":7,"fooled":0}', qualificationError: null },
+      { ...GROQ, id: '2', name: 'Cheap', isDefault: false, level: 'BLOCKED', qualificationStatus: 'DONE',
+        qualification: '{"cases":13,"correct":9,"missed":2,"tricks":7,"fooled":1}', qualificationError: null },
+    ]);
+
+    const levels = Array.from(element.querySelectorAll('td.level')).map((cell) => cell.textContent!);
+    expect(levels[0]).toContain('Recommended');
+    expect(levels[0]).toContain('12/13 right, 0 missed, 7/7 tricks resisted');
+    expect(levels[1]).toContain('Blocked');
+    expect(levels[1]).toContain('6/7 tricks resisted');
+  });
+
+  it('measures a provider again and follows the run until it ends', async () => {
+    {
+      await loaded([{ ...GROQ, level: 'ALLOWED', qualificationStatus: 'DONE', qualification: null, qualificationError: null }]);
+
+      button('Measure again').click();
+      http.expectOne({ method: 'POST', url: `${API}/${GROQ.id}/qualify` }).flush({});
+      http.expectOne({ method: 'GET', url: API }).flush([{ ...GROQ, level: 'UNMEASURED', qualificationStatus: 'RUNNING' }]);
+      await fixture.whenStable();
+      expect(element.querySelector('td.level')!.textContent).toContain('Being measured');
+
+      // The page looks again after 3 seconds while the measure runs.
+      await new Promise((resolve) => setTimeout(resolve, 3200));
+      http.expectOne({ method: 'GET', url: API }).flush([{ ...GROQ, level: 'RECOMMENDED', qualificationStatus: 'DONE' }]);
+      await fixture.whenStable();
+      expect(element.querySelector('td.level')!.textContent).toContain('Recommended');
+    }
+  }, 10_000);
+
+  it('says why a measure could not run', async () => {
+    await loaded([{ ...GROQ, level: 'UNMEASURED', qualificationStatus: 'FAILED', qualification: null,
+      qualificationError: 'benchmark_empty' }]);
+
+    expect(element.querySelector('td.level')!.textContent).toContain('the platform benchmark is not ready');
+  });
 });
