@@ -36,7 +36,8 @@ class ScanController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	ScanView upload(@RequestParam("file") MultipartFile file,
-			@RequestParam(name = "source", required = false) MultipartFile source) throws IOException {
+			@RequestParam(name = "source", required = false) MultipartFile source,
+			@RequestParam(name = "project", required = false) UUID project) throws IOException {
 		if (file.isEmpty()) {
 			throw FindingException.invalid("not_sarif");
 		}
@@ -48,13 +49,14 @@ class ScanController {
 		boolean withSource = source != null && !source.isEmpty();
 		try (InputStream content = file.getInputStream();
 				InputStream sourceZip = withSource ? source.getInputStream() : null) {
-			return service.importSarif(file.getOriginalFilename(), content, sourceZip);
+			return service.importSarif(project, file.getOriginalFilename(), content, sourceZip);
 		}
 	}
 
+	/** All reports, or those of one project. */
 	@GetMapping
-	List<ScanView> list() {
-		return service.list();
+	List<ScanView> list(@RequestParam(name = "project", required = false) UUID project) {
+		return service.list(project);
 	}
 
 	@GetMapping("/{id}/findings")

@@ -110,10 +110,16 @@ class SecurityConfig {
 			// Owners: the audit trail.
 			.requestMatchers(HttpMethod.GET, "/api/organisation/audit")
 			.hasRole(Role.OWNER.name())
+			// Renaming or deleting a project (which deletes its reports).
+			.requestMatchers(HttpMethod.PUT, "/api/projects/*")
+			.hasRole(Role.ADMIN.name())
+			.requestMatchers(HttpMethod.DELETE, "/api/projects/*")
+			.hasRole(Role.ADMIN.name())
 			.requestMatchers("/api/organisation", "/api/organisation/**", "/api/settings/**")
 			.hasRole(Role.ADMIN.name())
 			// Reviewers: import and delete reports, run triage.
-			.requestMatchers(HttpMethod.POST, "/api/scans", "/api/findings/*/triage", "/api/findings/*/review")
+			.requestMatchers(HttpMethod.POST, "/api/scans", "/api/findings/*/triage", "/api/findings/*/review",
+					"/api/projects")
 			.hasRole(Role.REVIEWER.name())
 			.requestMatchers(HttpMethod.DELETE, "/api/scans/*")
 			.hasRole(Role.REVIEWER.name())

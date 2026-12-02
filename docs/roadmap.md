@@ -96,6 +96,7 @@ Agent security tests (Q10), by OWASP LLM risk:
 
 | # | Item | Done when |
 |---|---|---|
+| | *Status of B1 (2026-12-02): done for reports and findings. Settings per project (for example another LLM provider for one project) come later, when a client needs them.* | |
 | B1 | **Projects.** A project groups the reports of one code base over time. | Reports, findings and settings belong to a project. |
 | B2 | **Scan workers.** A queue and workers that run Semgrep, Trivy and Gitleaks in a sandbox container with no secrets and limits on time and memory. | A scan can fail, time out or be cancelled without affecting the platform. |
 | B3 | **Zip scan.** Upload source code only; we run the scanners. | A zip gives findings without any report from the client. |

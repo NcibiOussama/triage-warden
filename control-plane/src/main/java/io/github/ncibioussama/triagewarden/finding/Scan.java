@@ -22,6 +22,9 @@ class Scan {
 	@Column(name = "imported_at")
 	private Instant importedAt;
 
+	@Column(name = "project_id")
+	private UUID projectId;
+
 	@Column(name = "critical_count")
 	private int criticalCount;
 
@@ -40,11 +43,16 @@ class Scan {
 	protected Scan() {
 	}
 
-	Scan(UUID id, String name, String tool, Instant importedAt) {
+	Scan(UUID id, UUID projectId, String name, String tool, Instant importedAt) {
 		this.id = id;
+		this.projectId = projectId;
 		this.name = name;
 		this.tool = tool;
 		this.importedAt = importedAt;
+	}
+
+	UUID getProjectId() {
+		return projectId;
 	}
 
 	void count(Severity severity) {

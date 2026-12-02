@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface ScanRepository extends JpaRepository<Scan, UUID> {
 
 	List<Scan> findAllByOrderByImportedAtDesc();
+
+	List<Scan> findAllByProjectIdOrderByImportedAtDesc(UUID projectId);
 }
 
 interface SourceFileRepository extends JpaRepository<SourceFile, UUID> {

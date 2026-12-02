@@ -87,6 +87,9 @@ describe('FindingsPage', () => {
     findings: object = FINDINGS,
     verdicts: object[] = [],
   ): Promise<void> {
+    for (const request of http.match('/api/projects')) {
+      request.flush([]);
+    }
     http.expectOne({ method: 'GET', url: API }).flush(scans);
     if (scans.length > 0) {
       http
@@ -434,5 +437,23 @@ describe('FindingsPage', () => {
     await loaded([SCAN], FINDINGS, [verdict]);
 
     expect(firstRow().querySelector('.unverified')!.textContent).toContain('Unverified model');
+  });
+
+  it('shows the reports of the chosen project, and imports into it', async () => {
+    http.expectOne('/api/projects').flush([{ id: 'p1', name: 'payments-api' }]);
+    http.expectOne({ method: 'GET', url: API }).flush([SCAN]);
+    http.expectOne((r) => r.url.endsWith('/findings')).flush(FINDINGS);
+    http.expectOne((r) => r.url.endsWith('/triage')).flush([]);
+    await fixture.whenStable();
+    answerActivity();
+    await fixture.whenStable();
+
+    const picker = element.querySelector<HTMLSelectElement>('#project')!;
+    picker.value = 'p1';
+    picker.dispatchEvent(new Event('change'));
+    http.expectOne(`${API}?project=p1`).flush([]);
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('No report yet');
   });
 });

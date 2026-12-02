@@ -1,6 +1,17 @@
 <header>
   <h1>{{ t('findings.title') }}</h1>
   <p class="tw-muted">{{ t('findings.subtitle') }}</p>
+  @if (projects().length > 0) {
+    <div class="tw-field project-picker">
+      <label for="project">{{ t('projects.picker') }}</label>
+      <select id="project" class="tw-input" (change)="chooseProject($any($event.target).value)">
+        <option value="" [selected]="projectId() === ''">{{ t('projects.all') }}</option>
+        @for (project of projects(); track project.id) {
+          <option [value]="project.id" [selected]="project.id === projectId()">{{ project.name }}</option>
+        }
+      </select>
+    </div>
+  }
 </header>
 
 @if (canReview()) {
