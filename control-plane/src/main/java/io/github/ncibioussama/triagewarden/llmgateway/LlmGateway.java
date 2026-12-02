@@ -9,7 +9,8 @@ public interface LlmGateway {
 	 * Opens a session for one job and returns its token. The agent runtime
 	 * presents this token with each call it asks for. The token is not an API
 	 * key: it expires after a few minutes and allows only a few calls, all to
-	 * the given provider.
+	 * the given provider. The gateway writes each call it makes to the activity
+	 * log of the given report and finding.
 	 */
-	String openSession(UUID providerId);
+	String openSession(UUID providerId, UUID scanId, UUID findingId);
 }

@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -23,6 +25,8 @@ import tools.jackson.databind.JsonNode;
  */
 @Component
 class OpenAiCompatibleClient {
+
+	private static final Logger LOG = LoggerFactory.getLogger(OpenAiCompatibleClient.class);
 
 	private final RestClient http;
 
@@ -56,7 +60,11 @@ class OpenAiCompatibleClient {
 			throw new LlmException(codeFor(ex.getStatusCode()));
 		}
 		catch (RestClientException ex) {
-			// No answer at all: wrong address, network problem or timeout.
+			// No answer at all: wrong address, network problem or timeout. Log the
+			// kind of error and its cause, never the request: it holds the key.
+			Throwable cause = ex.getMostSpecificCause();
+			LOG.warn("Provider {} did not answer: {}: {}", provider.name(), cause.getClass().getName(),
+					cause.getMessage());
 			throw new LlmException("provider_unreachable");
 		}
 		JsonNode content = answer == null ? null : answer.path("choices").path(0).path("message").path("content");

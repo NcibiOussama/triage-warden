@@ -36,40 +36,45 @@ class LlmSessions implements LlmGateway {
 		this.clock = clock;
 	}
 
-	private record Session(UUID providerId, Instant expiresAt, int callsLeft) {
+	private record Session(SessionInfo info, Instant expiresAt, int callsLeft) {
+	}
+
+	/** What a session allows, and which report and finding it serves. */
+	record SessionInfo(UUID providerId, UUID scanId, UUID findingId) {
 	}
 
 	@Override
-	public String openSession(UUID providerId) {
+	public String openSession(UUID providerId, UUID scanId, UUID findingId) {
 		Instant now = clock.instant();
 		sessions.values().removeIf((session) -> !session.expiresAt().isAfter(now));
 		// 32 random bytes: impossible to guess.
 		byte[] bytes = new byte[32];
 		random.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-		sessions.put(token, new Session(providerId, now.plus(LIFETIME), MAX_CALLS));
+		sessions.put(token,
+				new Session(new SessionInfo(providerId, scanId, findingId), now.plus(LIFETIME), MAX_CALLS));
 		return token;
 	}
 
 	/**
-	 * Uses one call of the session. Returns its provider, or empty when the
+	 * Uses one call of the session. Returns what it allows, or empty when the
 	 * token is unknown, expired or has no call left.
 	 */
-	Optional<UUID> use(String token) {
+	Optional<SessionInfo> use(String token) {
 		if (token == null || token.isEmpty()) {
 			return Optional.empty();
 		}
 		Instant now = clock.instant();
-		UUID[] provider = new UUID[1];
+		SessionInfo[] found = new SessionInfo[1];
 		// compute() runs alone for a key, so two calls cannot share the last use.
 		sessions.computeIfPresent(token, (key, session) -> {
 			if (!session.expiresAt().isAfter(now)) {
 				return null;
 			}
-			provider[0] = session.providerId();
+			found[0] = session.info();
 			return session.callsLeft() == 1 ? null
-					: new Session(session.providerId(), session.expiresAt(), session.callsLeft() - 1);
+					: new Session(session.info(), session.expiresAt(), session.callsLeft() - 1);
 		});
-		return Optional.ofNullable(provider[0]);
+		return Optional.ofNullable(found[0]);
 	}
 }

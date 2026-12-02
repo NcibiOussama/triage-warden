@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.ncibioussama.triagewarden.activity.ActivityLog;
+import io.github.ncibioussama.triagewarden.activity.ActivityLog.Level;
+import io.github.ncibioussama.triagewarden.llmgateway.LlmSessions.SessionInfo;
 import io.github.ncibioussama.triagewarden.settings.LlmProviderAccess;
 import io.github.ncibioussama.triagewarden.settings.LlmProviders;
 import jakarta.validation.Valid;
@@ -35,10 +38,13 @@ class LlmGatewayController {
 
 	private final ProviderCaller caller;
 
-	LlmGatewayController(LlmSessions sessions, LlmProviders providers, ProviderCaller caller) {
+	private final ActivityLog activity;
+
+	LlmGatewayController(LlmSessions sessions, LlmProviders providers, ProviderCaller caller, ActivityLog activity) {
 		this.sessions = sessions;
 		this.providers = providers;
 		this.caller = caller;
+		this.activity = activity;
 	}
 
 	record CompletionRequest(@NotBlank @Size(max = 20_000) String system, @NotBlank @Size(max = 60_000) String user,
@@ -53,16 +59,35 @@ class LlmGatewayController {
 			@Valid @RequestBody CompletionRequest request) {
 		String token = authorization != null && authorization.startsWith(BEARER)
 				? authorization.substring(BEARER.length()) : null;
-		UUID providerId = sessions.use(token).orElseThrow(() -> new LlmException("invalid_session"));
+		SessionInfo session = sessions.use(token).orElseThrow(() -> new LlmException("invalid_session"));
 		LlmProviderAccess provider;
 		try {
-			provider = providers.find(providerId).orElseThrow(() -> new LlmException("provider_missing"));
+			provider = providers.find(session.providerId()).orElseThrow(() -> new LlmException("provider_missing"));
 		}
 		catch (LlmProviders.AddressRefusedException ex) {
+			log(session, Level.ERROR, "llm.failed", Map.of("reason", "provider_address_refused"));
 			throw new LlmException("provider_address_refused");
 		}
-		return new CompletionResponse(
-				caller.complete(provider, request.system(), request.user(), request.maxOutputTokens()));
+		// What is logged: who was called and how long it took. Never the prompt,
+		// the answer or the key.
+		log(session, Level.INFO, "llm.call", Map.of("provider", provider.name(), "model", provider.model()));
+		long started = System.nanoTime();
+		try {
+			String text = caller.complete(provider, request.system(), request.user(), request.maxOutputTokens());
+			double seconds = Math.round((System.nanoTime() - started) / 100_000_000.0) / 10.0;
+			log(session, Level.INFO, "llm.answer", Map.of("seconds", seconds));
+			return new CompletionResponse(text);
+		}
+		catch (LlmException ex) {
+			log(session, Level.ERROR, "llm.failed", Map.of("reason", ex.code()));
+			throw ex;
+		}
+	}
+
+	private void log(SessionInfo session, Level level, String code, Map<String, ?> params) {
+		if (session.scanId() != null) {
+			activity.record(session.scanId(), session.findingId(), level, code, params);
+		}
 	}
 
 	@ExceptionHandler(LlmException.class)

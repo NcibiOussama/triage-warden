@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { I18n } from '../i18n/i18n';
+import { ACTIVITY_POLL_MS } from './activity-log';
 import { FindingsPage } from './findings';
 
 const API = '/api/scans';
@@ -54,14 +55,30 @@ describe('FindingsPage', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [FindingsPage],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        // The live log is tested on its own; here it must not poll during a test.
+        { provide: ACTIVITY_POLL_MS, useValue: 60_000 },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(FindingsPage);
     http = TestBed.inject(HttpTestingController);
     element = fixture.nativeElement as HTMLElement;
   });
 
-  afterEach(() => http.verify());
+  /** The activity log loads by itself: answer it with an empty log. */
+  function answerActivity(): void {
+    for (const request of http.match((r) => r.url.endsWith('/activity'))) {
+      request.flush([]);
+    }
+  }
+
+  afterEach(() => {
+    answerActivity();
+    http.verify();
+  });
 
   async function loaded(
     scans: object[] = [SCAN],
@@ -77,6 +94,8 @@ describe('FindingsPage', () => {
         .expectOne((request) => request.method === 'GET' && request.url.endsWith('/triage'))
         .flush(verdicts);
     }
+    await fixture.whenStable();
+    answerActivity();
     await fixture.whenStable();
   }
 
@@ -238,7 +257,7 @@ describe('FindingsPage', () => {
 
   it('explains why the server refused a file', async () => {
     await loaded([]);
-    pick(new File(['hello'], 'notes.txt'));
+    pick(new File(['hello'], 'notes.sarif'));
     button('Import').click();
 
     http
