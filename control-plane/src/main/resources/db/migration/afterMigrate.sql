@@ -20,3 +20,7 @@ grant usage on schema public to "${appuser}";
 grant select, insert, update, delete on all tables in schema public to "${appuser}";
 grant usage, select on all sequences in schema public to "${appuser}";
 revoke all on flyway_schema_history from "${appuser}";
+
+-- The audit trail is append-only: the application may add and read, never
+-- change, delete or empty it (see V9__audit_event.sql).
+revoke update, delete, truncate on audit_event from "${appuser}";

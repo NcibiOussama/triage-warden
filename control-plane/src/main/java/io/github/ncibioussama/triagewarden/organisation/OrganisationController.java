@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -53,8 +54,11 @@ class OrganisationController {
 
 	private final OrganisationService service;
 
-	OrganisationController(OrganisationService service) {
+	private final AuditLog audit;
+
+	OrganisationController(OrganisationService service, AuditLog audit) {
 		this.service = service;
+		this.audit = audit;
 	}
 
 	// ----- any logged-in user, with or without an organisation
@@ -132,6 +136,14 @@ class OrganisationController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void revoke(@PathVariable UUID id, HttpServletRequest request) {
 		service.revoke(CurrentMember.of(request), id);
+	}
+
+	// ----- owners
+
+	/** The audit trail, newest first, 50 lines at a time; "before" pages back. */
+	@GetMapping("/api/organisation/audit")
+	List<AuditLog.Entry> audit(@RequestParam(required = false) Long before) {
+		return audit.read(before, 50);
 	}
 
 	@ExceptionHandler(OrganisationException.class)

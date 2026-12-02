@@ -32,10 +32,15 @@ describe('OrganisationPage', () => {
 
   afterEach(() => http.verify());
 
-  async function loaded(invitations: unknown[] = []): Promise<void> {
+  async function loaded(invitations: unknown[] = [], audit: unknown[] = []): Promise<void> {
     http.expectOne('/api/organisation/members').flush(MEMBERS);
     for (const request of http.match('/api/organisation/invitations')) {
       request.flush(invitations);
+    }
+    await fixture.whenStable();
+    // The audit card (owners only) asks for its lines once it is drawn.
+    for (const request of http.match((r) => r.url.startsWith('/api/organisation/audit'))) {
+      request.flush(audit);
     }
     await fixture.whenStable();
   }
@@ -114,5 +119,31 @@ describe('OrganisationPage', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('[role=alert]')?.textContent).toContain('at least one owner');
+  });
+
+  it('shows the audit log to an owner, in plain words', async () => {
+    await open('OWNER');
+    await loaded([], [
+      { id: 3, at: '2026-12-02T10:00:00Z', actor: 'ada@example.test', action: 'member.role_changed', target: 'bob@example.test', details: { from: 'VIEWER', to: 'ADMIN' }, ip: '10.0.0.1' },
+      { id: 2, at: '2026-12-02T09:00:00Z', actor: 'agent-runtime', action: 'llm.call', target: 'Groq', details: { model: 'gpt-oss' }, ip: null },
+      { id: 1, at: '2026-12-02T08:00:00Z', actor: 'ada@example.test', action: 'something.new', target: '<b>x</b>', details: {}, ip: null },
+    ]);
+
+    const rows = Array.from(element.querySelectorAll('app-audit-log tbody tr')).map((row) => row.textContent!);
+    expect(rows[0]).toContain('Changed the role of bob@example.test from Viewer to Admin');
+    expect(rows[0]).toContain('10.0.0.1');
+    expect(rows[1]).toContain('AI service');
+    expect(rows[1]).toContain('Called the model gpt-oss of Groq');
+    // An unknown action shows its code, and a value from outside stays plain text.
+    expect(rows[2]).toContain('something.new: <b>x</b>');
+    expect(element.querySelector('app-audit-log b')).toBeNull();
+  });
+
+  it('does not show nor load the audit log for an admin', async () => {
+    await open('ADMIN');
+    await loaded();
+
+    expect(element.querySelector('app-audit-log')).toBeNull();
+    http.expectNone((r) => r.url.startsWith('/api/organisation/audit'));
   });
 });

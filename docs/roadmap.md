@@ -85,6 +85,7 @@ Agent security tests (Q10), by OWASP LLM risk:
 | A4 | **Encryption per organisation.** Each organisation has its own key for its source code and API keys. | A database copy is unreadable without the keys. Deleting an organisation's key makes its data unreadable. |
 | | *Status of A4 (2026-12-02): done for source files, code snippets and LLM API keys. Still to do: the master key in a key vault (KMS) instead of `.env`, key rotation, and deleting an organisation (which deletes its key) with F4.* | |
 | A5 | **Audit trail.** Who did what and when: logins, imports, triages, settings, LLM calls. Records can be added, never changed. | An owner sees the audit of their organisation; nobody can edit it. |
+| | *Status of A5 (2026-12-02): done. Still to do: Keycloak events (failed logins) in the audit, export of the audit, a hash chain to make any tampering visible, how long an audit is kept (with F4).* | |
 | A6 | **Platform admin console.** Organisations, plans, usage and health. No access to client content. Admin actions are audited too. | An admin can suspend an organisation but cannot open its findings or code. |
 
 ### Phase B: getting code in
