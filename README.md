@@ -121,10 +121,14 @@ scans the images with Trivy.
 The GitHub settings that complete the pipeline are listed in
 [docs/repository-settings.md](docs/repository-settings.md).
 
-## Roadmap
+## Project documents
 
-What is built, what is in progress and what is left is in
-[docs/roadmap.md](docs/roadmap.md).
+- [docs/project-context.md](docs/project-context.md): everything needed to
+  continue the project. Every decision and why, the architecture, the security
+  design, the results, the environment, and how we work. Start here.
+- [docs/roadmap.md](docs/roadmap.md): what is done and what comes next.
+- [docs/design-system.md](docs/design-system.md): how the console looks.
+- [CLAUDE.md](CLAUDE.md): the short version, read automatically by Claude Code.
 
 ## Security
 

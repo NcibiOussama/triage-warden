@@ -1,0 +1,224 @@
+# Project context
+
+Everything needed to continue this project: what it is, what was decided and
+why, how it is built, what was measured, and how we work. Read this first,
+then [roadmap.md](roadmap.md) for what is next.
+
+Keep this file up to date. When a decision is made, add it to the decision
+log at the end, with its date, and push it with the change it belongs to.
+
+Last updated: 2026-12-02.
+
+## 1. The product in one paragraph
+
+Triage Warden is a hosted service for security teams. Scanners (SAST, DAST,
+dependency scanners) produce hundreds of alerts, and most are false alarms.
+Triage Warden uses an AI agent to tell which alerts are real, explains why
+with the code as proof, and later proposes a tested fix. Clients bring code
+by Git, zip or scanner report, can search for one theme (for example the
+OWASP Top 10 for LLM Applications, or only prompt injection), and see every
+step the platform takes in a live activity log.
+
+It started as a learning project for six skills: prompt engineering, context
+engineering, RAG, agentic RAG, agentic AI and harness engineering. On
+2026-12-01 it became a startup project. The learning order still shapes the
+AI roadmap.
+
+## 2. How we work
+
+These are the owner's preferences. Follow them.
+
+- **Language.** Explain in simple English: short sentences, plain words. The
+  owner also reads French. The console exists in English and French.
+- **Explain before building** anything large, and use diagrams for flows and
+  architecture. Real examples beat invented ones.
+- **Design choices** (logo, colours, layout): show a few rendered options and
+  let the owner choose. The owner's taste: dark and serious, letters only,
+  nothing that looks like a typical AI product (no blue or violet gradient, no
+  stock security icons). The rules are in [design-system.md](design-system.md).
+- **One branch and one pull request per step.** The pipeline must be green
+  before merging. **Merge only when the owner says so.**
+- **Tests run in Docker**, not with local tools (see section 9).
+- **Never commit a secret.** Secrets live in `.env`, which Git ignores.
+- **Report results honestly**: what was measured, what was not, what failed.
+- **Every user-facing text goes through the translation files**
+  (`console/src/app/i18n/en.ts` and `fr.ts`); the build fails if French is
+  missing a key.
+
+## 3. Decisions
+
+| Topic | Decision | Date |
+|---|---|---|
+| Hosting of the code | GitHub, private repository `NcibiOussama/triage-warden` | 2026-12-01 |
+| Source code | Closed | 2026-12-01 |
+| Delivery | Hosted by us (SaaS) only | 2026-12-01 |
+| Clients | International companies; the company may be registered in France | 2026-12-01 |
+| AI tokens | We provide Claude through our Anthropic account; clients pay what they use plus a fee, in a monthly subscription; Anthropic named in contracts for those clients | 2026-12-01 |
+| Client keys | Clients may also bring their own keys, several, for any supported provider | 2026-12-01 |
+| Client data | Isolated per client; platform admins never see code or findings | 2026-12-01 |
+| Stack | Angular console, Spring Boot control plane (modular monolith), Python AI service | 2026-12-01 |
+| Login (proposed) | Keycloak hosted by us; email, Google, Microsoft, GitHub; session cookie in the browser, tokens on the server | 2026-12-01 |
+| Theme scans | Clients can scan for a whole list or one item: OWASP Top 10, OWASP Top 10 for LLM Applications, OWASP API Security Top 10, CWE Top 25, and others | 2026-12-02 |
+| DAST | ZAP reports are imported and linked to code as leads for the agent; we do not attack client sites ourselves at first | 2026-12-02 |
+| Testing | Unit, integration, contract, end-to-end, performance, DAST and agent security tests, automated in the pipeline (roadmap Phase Q) | 2026-12-02 |
+
+Open decisions are listed in [roadmap.md](roadmap.md): prices, payment
+provider, company registration, hosting region, Anthropic data terms.
+
+## 4. Architecture
+
+```
+Browser ──> console (Angular + nginx, the only published port, 127.0.0.1:4200)
+              │  /api/*
+              ▼
+           control-plane (Spring Boot, modular monolith) ──> PostgreSQL
+              │  ▲
+     /triage  │  │ /internal/llm/complete (session token)
+              ▼  │
+           agent-runtime (Python, FastAPI): no API key, no internet
+```
+
+- `control-plane` modules (Spring Modulith checks their borders in a test):
+  - `finding`: SARIF import, findings, source files from a zip
+  - `triage`: asks the agent runtime, checks and saves verdicts
+  - `llmgateway`: the only door to LLM providers; adds the key, logs calls
+  - `settings`: LLM providers with encrypted keys
+  - `activity`: the step-by-step log of each report
+  - `agentruntime`: the client for the Python service
+  - `status`: health of the parts
+- `agent-runtime`: `context.py` chooses the code the model sees, `prompt.py`
+  builds the prompt, `verdict.py` checks the answer, `gateway.py` asks the
+  control plane to make the LLM call.
+- Docker networks: `backend` is internal (no internet): database, agent
+  runtime and control plane. `frontend`: console and control plane.
+- Database changes: Flyway migrations in
+  `control-plane/src/main/resources/db/migration/`.
+
+## 5. Security design
+
+- **The AI service never has a key.** It asks the LLM gateway with a session
+  token: 32 random bytes, 3 minutes, 4 calls, one provider.
+- **API keys** are encrypted with AES-256-GCM using `TRIAGEWARDEN_SECRETS_KEY`
+  from `.env`; they are write-only in the API (only the last 4 characters are
+  shown) and never logged.
+- **SSRF:** a provider address must be HTTPS and public; it is checked when
+  saved and again before each use; redirects are not followed; the Claude
+  provider accepts only `https://api.anthropic.com`.
+- **Untrusted input everywhere:** SARIF reports and zips have size and count
+  limits; zips are read in memory (no zip slip) with a cap on opened size (no
+  zip bomb); text from them is shown as plain text.
+- **Prompt injection:** instructions in the system prompt, data in the user
+  message between markers with a random value; the answer must be a valid
+  JSON verdict or it is refused; checked again in Spring.
+- **Containers:** non-root, read-only, no Linux capabilities, internal network
+  for the back end.
+- **Pipeline:** Gitleaks, Semgrep, Trivy, Hadolint, SBOM, Dependabot with a
+  7-day wait and no major updates of Node and TypeScript.
+- **Not done yet:** login, organisations, row-level security (roadmap Phase A).
+
+## 6. The AI, in simple words
+
+All of these use a large language model (LLM) as the brain. What changes is
+what we build around it.
+
+| Technique | Meaning here | State |
+|---|---|---|
+| Prompt engineering | One clear question with a fixed answer format | Built |
+| Context engineering | Choose which code the model sees, within a budget: file, method, window or snippet | Built |
+| RAG | Search the client's code and knowledge once, and add what is found | Planned (D2) |
+| Agentic RAG | The model asks for tools (find a definition, read a file) step by step until it can decide | Planned (D3) |
+| Agentic AI | The model acts: writes a fix, runs tests in a sandbox, prepares a pull request for human approval | Planned (D5) |
+| Harness engineering | Everything around the model: gateways, permissions, limits, logs, evaluation | Ongoing |
+
+Models: the gateway speaks to Claude (Anthropic SDK) and to any
+OpenAI-compatible service (Groq, OpenRouter, Gemini, OpenAI, Hugging Face,
+Ollama). Platform default will be Claude; the choice between Opus 5.5,
+Sonnet 5.5 and Haiku 5.5 must come from the evaluation (roadmap D1). Code
+search embeddings should run on a small model inside our own service.
+
+Known risk: Claude models have a cyber safety classifier, so some triages may
+be refused. A refusal is reported today as `provider_refused`.
+
+## 7. How SAST, DAST and theme scans work
+
+- **SAST report:** each finding points to a file and a line. The context
+  builder shows the model the code around it; the model follows the value to
+  decide. Example from the benchmark: Semgrep flagged SQL injection in
+  `BenchmarkTest01096`, but a `switch` on a constant always sets the value to
+  `"bob"`; the model answered false positive, which is correct.
+- **DAST report (planned):** each ZAP alert has a URL, a method, a parameter,
+  an attack and evidence, but no line of code. We match the URL to the
+  controller method that handles it (from a route index of the code), then
+  the agent starts from that method. A SAST finding and a DAST alert on the
+  same code and weakness reinforce each other.
+- **Theme scan (planned):** the client picks a list or one item. The item
+  selects scanner rules by their CWE and OWASP tags and gives the agent a
+  checklist for it. Some risks, such as broken access control, are poorly
+  found by pattern rules; there the agent's checklist does most of the work,
+  and it must be measured.
+
+## 8. Evaluation results
+
+Run with `evals/` (see [evals/README.md](../evals/README.md)). Same 54 OWASP
+Benchmark findings, Groq `openai/gpt-oss-120b`:
+
+| Version | Correct | Missed real | Undecided | Trick cases fooled |
+|---|---|---|---|---|
+| One prompt, snippet only | 11% | 1 | 85% | 0 of 7 |
+| With source code as context | 87% | 2 | 9% | 0 of 7 |
+
+Details and caveats: [evals/baselines/](../evals/baselines). The two misses
+were confident (90) and wrong; one is a wrong belief about `java.io.File`.
+
+## 9. Development environment
+
+- **Owner's machine:** Windows 11, Docker Desktop, Git with the GitHub
+  credential manager. The GitHub CLI (`gh`) is not installed: pull requests
+  are created and merged with the GitHub REST API and the stored credential.
+- **Run the stack:** copy `.env.example` to `.env`, fill the two secrets, then
+  `docker compose up --build --wait`. Console on http://localhost:4200.
+- **Run the tests in Docker:**
+  - Spring: `eclipse-temurin:25-jdk-alpine`, `sh ./mvnw -B -ntp verify`
+    (local Java tests fail on this Windows machine because of the short
+    `TRAVEL~1` temp path).
+  - Angular: `node:24-alpine`, `npm ci --ignore-scripts`, then
+    `npx ng test --watch=false` (local Node 24.14 is too old for Angular 22).
+  - Python: `python:3.12-slim`,
+    `pip install --require-hashes -r requirements.txt -r requirements-dev.txt`,
+    then `pytest`, `ruff check .`, `ruff format --check .`.
+- **LLM provider for local tests:** a Groq free key, entered in Settings. It is
+  stored encrypted in the local database, not in Git.
+- **Evaluation data** (`evals/data/`, `evals/results/`) is downloaded or
+  produced locally and never committed. OWASP Benchmark is GPL-2.0.
+
+## 10. Decision log
+
+| Date | Decision or event |
+|---|---|
+| 2026-12-01 | Project idea: an AI agent that triages scanner findings, with Spring, Angular and Python |
+| 2026-12-01 | First GitLab, then GitHub; repository made private |
+| 2026-12-01 | Security pipeline first (step 0), then the skeleton (step 1) |
+| 2026-12-01 | Logo "Lintel" chosen after two rounds; ink and amber colours |
+| 2026-12-01 | Design reference moved from an in-app page to `docs/design-system.md` |
+| 2026-12-01 | Settings with English and French and LLM providers; Groq free plan for development |
+| 2026-12-01 | Triage with one prompt through an LLM gateway: the AI service gets no key |
+| 2026-12-01 | Evaluation on OWASP Benchmark: 11% correct with one prompt |
+| 2026-12-01 | Source code as context: 87% correct on the same sample |
+| 2026-12-01 | Direction change: from learning project to startup (many clients, payment, trial by days and tokens, strict data isolation) |
+| 2026-12-01 | Closed source, hosted only, international, Claude tokens with a fee plus client keys |
+| 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
+| 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
+
+## 11. Words used in this project
+
+| Word | Meaning |
+|---|---|
+| SAST | Static analysis: reads the code without running it (Semgrep) |
+| DAST | Dynamic analysis: attacks the running application from outside (OWASP ZAP) |
+| SARIF | The standard file format of SAST reports |
+| Finding | One alert of a scanner |
+| Verdict | Our answer for a finding: true positive, false positive, or needs review |
+| Tenant / organisation | One client company, with its own users and data |
+| Gateway | A part of Spring that every request of the AI must go through |
+| Sandbox | A locked container with no network and no secrets |
+| Evaluation | Running the triage on findings with known answers, to measure accuracy |
