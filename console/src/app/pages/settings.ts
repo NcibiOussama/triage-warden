@@ -26,6 +26,8 @@ interface Provider {
   /** The numbers of the last qualification, as JSON. */
   qualification: string | null;
   qualificationError: string | null;
+  /** Who accepted the risk of using it below the bar, or null. */
+  warningAcceptedBy?: string | null;
 }
 
 type Level = 'UNMEASURED' | 'RECOMMENDED' | 'ALLOWED' | 'BLOCKED';
@@ -226,6 +228,23 @@ export class SettingsPage {
         this.saving.set(false);
         this.formError.set(errorKey(error));
       },
+    });
+  }
+
+  /** Below the bar or not measured, and nobody accepted the risk yet. */
+  protected needsAcceptance(provider: Provider): boolean {
+    return (provider.level === 'ALLOWED' || provider.level === 'UNMEASURED' || !provider.level)
+      && !provider.warningAcceptedBy && provider.qualificationStatus !== 'RUNNING';
+  }
+
+  protected readonly confirmingRisk = signal<string | null>(null);
+
+  protected acceptRisk(provider: Provider): void {
+    this.listError.set(null);
+    this.confirmingRisk.set(null);
+    this.http.post(`${API}/${provider.id}/accept-warning`, null).subscribe({
+      next: () => this.reload(),
+      error: (error: HttpErrorResponse) => this.listError.set(errorKey(error)),
     });
   }
 

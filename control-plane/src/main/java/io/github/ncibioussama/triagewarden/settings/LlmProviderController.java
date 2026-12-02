@@ -51,6 +51,12 @@ class LlmProviderController {
 		service.delete(id);
 	}
 
+	/** An admin accepts the risk of a provider below the bar or not measured yet. */
+	@PostMapping("/{id}/accept-warning")
+	LlmProviderView acceptWarning(@PathVariable UUID id) {
+		return service.acceptWarning(id);
+	}
+
 	/** Measures the provider again on the platform benchmark, with its own key. */
 	@PostMapping("/{id}/qualify")
 	LlmProviderView qualify(@PathVariable UUID id) {

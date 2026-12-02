@@ -425,4 +425,14 @@ describe('FindingsPage', () => {
     expect(element.querySelectorAll('.review button')).toHaveLength(0);
     expect(element.querySelector('.reviewed')!.textContent).toContain('Confirmed by bob@example.test');
   });
+
+  it('marks the verdict of a model that was not recommended', async () => {
+    const verdict = {
+      findingId: 'a', verdict: 'TRUE_POSITIVE', confidence: 90, reason: 'r', model: 'm',
+      contextKind: 'method', contextLines: 10, modelLevel: 'ALLOWED', review: null,
+    };
+    await loaded([SCAN], FINDINGS, [verdict]);
+
+    expect(firstRow().querySelector('.unverified')!.textContent).toContain('Unverified model');
+  });
 });

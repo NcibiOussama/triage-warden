@@ -241,6 +241,25 @@
                     } @else {
                       <span class="tw-badge" [class]="levelBadge(provider.level)">{{ t(levelLabel(provider.level)) }}</span>
                     }
+                    @if (provider.level === 'BLOCKED') {
+                      <span class="tw-muted small">{{ t('level.blockedHelp') }}</span>
+                    } @else if (provider.warningAcceptedBy) {
+                      <span class="tw-muted small">{{ t('level.acceptedBy', { name: provider.warningAcceptedBy }) }}</span>
+                    } @else if (needsAcceptance(provider)) {
+                      @if (confirmingRisk() === provider.id) {
+                        <span class="small">{{ t('level.acceptText') }}</span>
+                        <button type="button" class="tw-btn tw-btn--danger tw-btn--sm" (click)="acceptRisk(provider)">
+                          {{ t('level.acceptConfirm') }}
+                        </button>
+                        <button type="button" class="tw-btn tw-btn--sm" (click)="confirmingRisk.set(null)">
+                          {{ t('settings.llm.cancel') }}
+                        </button>
+                      } @else {
+                        <button type="button" class="tw-btn tw-btn--ghost tw-btn--sm accept" (click)="confirmingRisk.set(provider.id)">
+                          {{ t('level.accept') }}
+                        </button>
+                      }
+                    }
                     @if (provider.qualificationStatus === 'FAILED') {
                       <span class="tw-muted small">{{ t(qualificationError(provider)) }}</span>
                     } @else if (numbers(provider); as result) {
@@ -268,7 +287,7 @@
                           {{ t('settings.llm.cancel') }}
                         </button>
                       } @else {
-                        @if (!provider.isDefault) {
+                        @if (!provider.isDefault && provider.level !== 'BLOCKED') {
                           <button
                             type="button"
                             class="tw-btn tw-btn--sm"

@@ -43,6 +43,10 @@ class TriageResult {
 	@Column(name = "created_at")
 	private Instant createdAt;
 
+	/** The level of the provider at the time: null for the benchmark's own runs. */
+	@Column(name = "model_level")
+	private String modelLevel;
+
 	protected TriageResult() {
 	}
 
@@ -52,7 +56,8 @@ class TriageResult {
 	}
 
 	void record(Verdict verdict, int confidence, String reason, String providerName, String model, String contextKind,
-			int contextLines, Instant at) {
+			int contextLines, Instant at, String modelLevel) {
+		this.modelLevel = modelLevel;
 		this.contextKind = contextKind;
 		this.contextLines = contextLines;
 		this.verdict = verdict;
@@ -65,16 +70,16 @@ class TriageResult {
 
 	TriageView view() {
 		return new TriageView(findingId, verdict, confidence, reason, providerName, model, contextKind, contextLines,
-				createdAt, null);
+				createdAt, modelLevel, null);
 	}
 
 	/** review: the newest review of this verdict, or null when nobody reviewed it yet. */
 	record TriageView(UUID findingId, Verdict verdict, int confidence, String reason, String providerName, String model,
-			String contextKind, int contextLines, Instant createdAt, ReviewService.Review review) {
+			String contextKind, int contextLines, Instant createdAt, String modelLevel, ReviewService.Review review) {
 
 		TriageView withReview(ReviewService.Review review) {
 			return new TriageView(findingId, verdict, confidence, reason, providerName, model, contextKind,
-					contextLines, createdAt, review);
+					contextLines, createdAt, modelLevel, review);
 		}
 	}
 }

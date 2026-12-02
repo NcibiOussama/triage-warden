@@ -6,6 +6,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -121,9 +123,41 @@ class LlmProviderService implements LlmProviders {
 	@Transactional
 	LlmProviderView makeDefault(UUID id) {
 		LlmProvider chosen = require(id);
+		if ("BLOCKED".equals(chosen.getLevel())) {
+			throw new SettingsException(HttpStatus.CONFLICT, "model_blocked");
+		}
 		repository.findAll().forEach((provider) -> provider.setDefault(provider.getId().equals(id)));
 		audit.record("provider.default", chosen.getName(), Map.of());
 		return LlmProviderView.of(chosen);
+	}
+
+	/**
+	 * An admin accepts the risk of a provider below the bar, or not measured
+	 * yet. Never for a blocked one: a model steered by text in the code must
+	 * not judge security findings.
+	 */
+	@Transactional
+	LlmProviderView acceptWarning(UUID id) {
+		LlmProvider provider = require(id);
+		if ("BLOCKED".equals(provider.getLevel())) {
+			throw new SettingsException(HttpStatus.CONFLICT, "model_blocked");
+		}
+		String by = "unknown";
+		if (SecurityContextHolder.getContext().getAuthentication() != null
+				&& SecurityContextHolder.getContext().getAuthentication().getPrincipal() instanceof OidcUser user) {
+			by = user.getEmail() != null ? user.getEmail() : user.getPreferredUsername();
+		}
+		provider.acceptWarning(by, Instant.now());
+		audit.record("provider.warning_accepted", provider.getName(),
+				Map.of("model", provider.getModel(), "level", provider.getLevel()));
+		return LlmProviderView.of(provider);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<Standing> standing(UUID providerId) {
+		return repository.findById(providerId)
+			.map((provider) -> new Standing(provider.getLevel(), provider.getWarningAcceptedAt() != null));
 	}
 
 	/** Measures a provider again (Settings, "Run again"). */
