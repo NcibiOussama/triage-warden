@@ -77,7 +77,7 @@ class OrganisationService {
 
 	// ----- views
 
-	record OrganisationView(UUID id, String name, Role role) {
+	record OrganisationView(UUID id, String name, Role role, boolean suspended) {
 	}
 
 	record MemberView(UUID id, String name, String email, Role role, Instant joinedAt, boolean you) {
@@ -102,7 +102,7 @@ class OrganisationService {
 		mine.forEach((member) -> member.setProfile(user.getEmail(), displayName(user)));
 		return mine.stream()
 			.map((member) -> new OrganisationView(member.getOrganisation().getId(), member.getOrganisation().getName(),
-					member.getRole()))
+					member.getRole(), member.getOrganisation().isSuspended()))
 			.toList();
 	}
 
@@ -123,7 +123,7 @@ class OrganisationService {
 		try (OrganisationContext.Scope scope = OrganisationContext.enter(organisation.getId())) {
 			audit("organisation.created", cleanName, Map.of());
 		}
-		return new OrganisationView(organisation.getId(), organisation.getName(), Role.OWNER);
+		return new OrganisationView(organisation.getId(), organisation.getName(), Role.OWNER, false);
 	}
 
 	void choose(OidcUser user, UUID organisationId, HttpSession session) {
@@ -139,7 +139,7 @@ class OrganisationService {
 		String before = organisation.getName();
 		organisation.setName(cleanName(name));
 		audit("organisation.renamed", organisation.getName(), Map.of("from", before));
-		return new OrganisationView(organisation.getId(), organisation.getName(), current.role());
+		return new OrganisationView(organisation.getId(), organisation.getName(), current.role(), false);
 	}
 
 	// ----- members
@@ -263,6 +263,9 @@ class OrganisationService {
 			throw OrganisationException.forbidden("invitation_other_email");
 		}
 		Organisation organisation = invitation.getOrganisation();
+		if (organisation.isSuspended()) {
+			throw OrganisationException.forbidden("organisation_suspended");
+		}
 		if (memberships.findByOrganisationIdAndSubject(organisation.getId(), user.getSubject()).isPresent()) {
 			throw OrganisationException.conflict("already_member");
 		}
@@ -279,7 +282,7 @@ class OrganisationService {
 		try (OrganisationContext.Scope scope = OrganisationContext.enter(organisation.getId())) {
 			audit("invitation.accepted", user.getEmail(), Map.of("role", invitation.getRole().name()));
 		}
-		return new OrganisationView(organisation.getId(), organisation.getName(), invitation.getRole());
+		return new OrganisationView(organisation.getId(), organisation.getName(), invitation.getRole(), false);
 	}
 
 	/** The same answer for unknown, used and expired: nothing to learn by guessing. */

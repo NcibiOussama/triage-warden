@@ -20,6 +20,10 @@ class Organisation {
 	@Column(name = "created_at")
 	private Instant createdAt;
 
+	/** Set by a platform admin; null while the organisation is active. */
+	@Column(name = "suspended_at")
+	private Instant suspendedAt;
+
 	protected Organisation() {
 	}
 
@@ -39,5 +43,21 @@ class Organisation {
 
 	void setName(String name) {
 		this.name = name;
+	}
+
+	Instant getCreatedAt() {
+		return createdAt;
+	}
+
+	boolean isSuspended() {
+		return suspendedAt != null;
+	}
+
+	void suspend(Instant at) {
+		this.suspendedAt = at;
+	}
+
+	void resume() {
+		this.suspendedAt = null;
 	}
 }

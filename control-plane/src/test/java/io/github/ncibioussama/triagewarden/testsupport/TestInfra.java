@@ -109,6 +109,33 @@ public final class TestInfra {
 		}
 	}
 
+	/** Gives a realm role (such as "platform-admin") to a user made by {@link #createUser}. */
+	public static void grantRealmRole(String email, String role) {
+		String base = "http://" + KEYCLOAK.getHost() + ":" + KEYCLOAK.getMappedPort(8080) + "/auth";
+		String token = adminToken(base);
+		String admin = base + "/admin/realms/" + REALM;
+		HttpResponse<String> users = send(HttpRequest
+			.newBuilder(URI.create(admin + "/users?exact=true&username=" + URLEncoder.encode(email, StandardCharsets.UTF_8)))
+			.header("Authorization", "Bearer " + token)
+			.build());
+		var id = java.util.regex.Pattern.compile("\"id\":\"([0-9a-f-]{36})\"").matcher(users.body());
+		if (!id.find()) {
+			throw new IllegalStateException("No such test user");
+		}
+		HttpResponse<String> roleBody = send(HttpRequest.newBuilder(URI.create(admin + "/roles/" + role))
+			.header("Authorization", "Bearer " + token)
+			.build());
+		HttpResponse<String> granted = send(HttpRequest
+			.newBuilder(URI.create(admin + "/users/" + id.group(1) + "/role-mappings/realm"))
+			.header("Authorization", "Bearer " + token)
+			.header("Content-Type", "application/json")
+			.POST(HttpRequest.BodyPublishers.ofString("[" + roleBody.body() + "]"))
+			.build());
+		if (granted.statusCode() != 204) {
+			throw new IllegalStateException("Could not give the role: HTTP " + granted.statusCode());
+		}
+	}
+
 	private static String adminToken(String base) {
 		String form = "grant_type=password&client_id=admin-cli&username=admin&password="
 				+ URLEncoder.encode(ADMIN_PASSWORD, StandardCharsets.UTF_8);

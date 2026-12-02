@@ -42,6 +42,9 @@ public class OrganisationAccessFilter extends OncePerRequestFilter {
 
 	static final String CHOSEN = "triagewarden.organisation";
 
+	/** Request attribute: the current organisation is suspended. */
+	public static final String SUSPENDED = "triagewarden.organisation.suspended";
+
 	private final MembershipRepository memberships;
 
 	/**
@@ -64,7 +67,12 @@ public class OrganisationAccessFilter extends OncePerRequestFilter {
 		if (context.getAuthentication() instanceof OAuth2AuthenticationToken login
 				&& login.getPrincipal() instanceof OidcUser user) {
 			Optional<Membership> member = resolve(request.getSession(false), user.getSubject());
-			if (member.isPresent()) {
+			if (member.isPresent() && member.get().getOrganisation().isSuspended()) {
+				// Known, but suspended: no role, no data. Only /api/me still answers.
+				request.setAttribute(CurrentMember.ATTRIBUTE, member.get().toCurrent());
+				request.setAttribute(SUSPENDED, Boolean.TRUE);
+			}
+			else if (member.isPresent()) {
 				CurrentMember current = member.get().toCurrent();
 				request.setAttribute(CurrentMember.ATTRIBUTE, current);
 				SecurityContextHolder.setContext(withRole(login, current.role()));

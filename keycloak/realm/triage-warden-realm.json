@@ -3,7 +3,6 @@
   "displayName": "Triage Warden",
   "enabled": true,
   "sslRequired": "external",
-
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
@@ -12,29 +11,26 @@
   "rememberMe": false,
   "verifyEmail": false,
   "resetPasswordAllowed": false,
-
   "passwordPolicy": "length(12) and maxLength(128) and notUsername and notEmail and passwordHistory(3)",
-
   "bruteForceProtected": true,
   "permanentLockout": false,
   "failureFactor": 5,
   "waitIncrementSeconds": 60,
   "maxFailureWaitSeconds": 900,
   "maxDeltaTimeSeconds": 43200,
-
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyDigits": 6,
   "otpPolicyPeriod": 30,
-
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
-
   "internationalizationEnabled": true,
-  "supportedLocales": ["en", "fr"],
+  "supportedLocales": [
+    "en",
+    "fr"
+  ],
   "defaultLocale": "en",
-
   "clients": [
     {
       "clientId": "triage-warden-console",
@@ -49,12 +45,39 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "frontchannelLogout": false,
-      "redirectUris": ["${TRIAGEWARDEN_REDIRECT_URI}"],
+      "redirectUris": [
+        "${TRIAGEWARDEN_REDIRECT_URI}"
+      ],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "+"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
-  ]
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "platform-admin",
+        "description": "Runs the platform: sees organisations and usage counts, can suspend an organisation. Gives no access to any organisation's data."
+      }
+    ]
+  }
 }

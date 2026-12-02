@@ -13,6 +13,8 @@ export interface OrganisationSummary {
   id: string;
   name: string;
   role: Role;
+  /** Suspended by a platform admin: only a notice is shown. */
+  suspended?: boolean;
 }
 
 /** Who is logged in, as /api/me returns it. */
@@ -23,6 +25,8 @@ export interface Me {
   /** The organisation the user works in now; null when they have none yet. */
   organisation: OrganisationSummary | null;
   organisations: OrganisationSummary[];
+  /** Runs the platform: sees the Platform page, no organisation data. */
+  platformAdmin?: boolean;
 }
 
 /** unknown: the first check is running. */

@@ -63,6 +63,7 @@ These are the owner's preferences. Follow them.
 | Data isolation | PostgreSQL row-level security on every table of client data (`organisation_id`, filled in by PostgreSQL from the connection, never by our code). The application connects as a limited user `triagewarden_app` (no superuser, no BYPASSRLS, owns nothing); migrations run as the owner. Each connection taken from the pool gets `app.organisation_id` of the current request; none set means no row. Compound foreign keys keep a child row in the organisation of its parent | 2026-12-02 |
 | Encryption per organisation | Envelope encryption: each organisation has a random AES-256 data key, stored wrapped by the master key (`TRIAGEWARDEN_SECRETS_KEY`, never in the database). The data key encrypts the organisation's source files, code snippets and LLM API keys (AES-256-GCM, value tied to its organisation). Deleting the key row makes the data unreadable (crypto-shredding). Later: the master key in a key vault (KMS) | 2026-12-02 |
 | Audit trail | Table `audit_event` per organisation, append-only three ways: row-level security with read and add policies only, the app user without UPDATE/DELETE/TRUNCATE, and a trigger refusing changes even for the table owner. Written in the transaction of the action. Records logins/logouts (in each organisation of the user), organisation, member, invitation, provider, report and triage actions, and each LLM call of the AI service; never keys, prompts or code. Owners only read it. Wrong passwords stay in Keycloak's events | 2026-12-02 |
+| Platform admins | A Keycloak realm role `platform-admin` (given by `scripts/make-platform-admin.sh`, never by the app), sent in the ID token as `roles` and read at login. It gives no organisation role: the Platform page shows organisations, owners' emails and usage counts only, and can suspend or resume an organisation; each such action is written in that organisation's own audit. Row-level security and the organisation keys still keep content out of reach | 2026-12-02 |
 | Tests with login | API tests start a real Keycloak and a real PostgreSQL with Testcontainers and log in through the Keycloak form; H2 removed | 2026-12-02 |
 | Theme scans | Clients can scan for a whole list or one item: OWASP Top 10, OWASP Top 10 for LLM Applications, OWASP API Security Top 10, CWE Top 25, and others | 2026-12-02 |
 | DAST | ZAP reports are imported and linked to code as leads for the agent; we do not attack client sites ourselves at first | 2026-12-02 |
@@ -159,8 +160,15 @@ Browser ──> console (Angular + nginx, the only published port, 127.0.0.1:420
   comes from nginx (`X-Forwarded-For` set by nginx, never taken from the
   request). Only owners read it. An organisation with an audit cannot be
   deleted until F4 decides how long an audit is kept.
+- **Platform admins:** a separate Keycloak role, no organisation role. The
+  platform API returns counts only, made organisation by organisation under
+  row-level security; tests check that no report name, code, provider or
+  key comes out, and that an admin without membership gets 403 on every
+  organisation API. A suspended organisation answers 403
+  `organisation_suspended` on everything but `/api/me`.
 - **Not done yet:** master key in a key vault, key rotation, Keycloak login
-  failures in the audit, a tamper-evident hash chain for the audit.
+  failures in the audit, a tamper-evident hash chain for the audit, two-factor
+  authentication required for platform admins.
 
 ## 6. The AI, in simple words
 
@@ -225,6 +233,8 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
   `docker compose up --build --wait`. Console on http://localhost:4200.
   Create the local account with `sh scripts/create-dev-user.sh`
   (`dev@triage-warden.test`, password `TRIAGEWARDEN_DEV_USER_PASSWORD`).
+  Make someone a platform admin with `sh scripts/make-platform-admin.sh <email>`
+  (then sign out and in again).
 - **Run the tests in Docker:**
   - Spring (two database users since A3: `TRIAGEWARDEN_DB_APP_PASSWORD` in `.env`):
     `eclipse-temurin:25-jdk-alpine`, `sh ./mvnw -B -ntp verify`
@@ -264,6 +274,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-01 | Closed source, hosted only, international, Claude tokens with a fee plus client keys |
 | 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
 | 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
+| 2026-12-02 | A6 platform admin console: Keycloak role, organisations and usage counts, suspend and resume (audited in the organisation). Phase A complete |
 | 2026-12-02 | A5 audit trail: append-only table, every action recorded, Audit log card for owners |
 | 2026-12-02 | How it works: underline tabs (one per workflow) instead of a list of links; diagrams restyled after diagram-design (hairlines, 4px grid, one amber step); owner chose tab style A and diagram style 2 from rendered options |
 | 2026-12-02 | A4 encryption per organisation: wrapped data keys, source files, snippets and API keys encrypted with the organisation's key; existing data encrypted at startup |

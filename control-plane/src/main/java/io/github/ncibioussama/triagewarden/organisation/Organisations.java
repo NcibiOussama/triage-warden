@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 public class Organisations {
 
 	/** One organisation of the user, with the user's role in it. */
-	public record Summary(UUID id, String name, Role role) {
+	public record Summary(UUID id, String name, Role role, boolean suspended) {
 	}
 
 	private final OrganisationService service;
@@ -41,7 +41,8 @@ public class Organisations {
 	public List<Summary> of(OidcUser user) {
 		return service.organisationsOf(user)
 			.stream()
-			.map((organisation) -> new Summary(organisation.id(), organisation.name(), organisation.role()))
+			.map((organisation) -> new Summary(organisation.id(), organisation.name(), organisation.role(),
+					organisation.suspended()))
 			.toList();
 	}
 }

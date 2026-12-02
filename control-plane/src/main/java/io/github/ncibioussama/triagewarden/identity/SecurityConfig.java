@@ -1,6 +1,9 @@
 package io.github.ncibioussama.triagewarden.identity;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +17,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.core.oidc.user.OidcUserAuthority;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -33,6 +39,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 
 import io.github.ncibioussama.triagewarden.organisation.CurrentMember;
 import io.github.ncibioussama.triagewarden.organisation.OrganisationAccessFilter;
+import io.github.ncibioussama.triagewarden.organisation.PlatformAdmin;
 import io.github.ncibioussama.triagewarden.organisation.Role;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -81,7 +88,7 @@ class SecurityConfig {
 			.requestMatchers(internal)
 			.permitAll()
 			// Any logged-in user, even without an organisation yet.
-			.requestMatchers(HttpMethod.GET, "/api/me")
+			.requestMatchers(HttpMethod.GET, "/api/me", "/api/status")
 			.authenticated()
 			.requestMatchers(HttpMethod.PUT, "/api/me/organisation")
 			.authenticated()
@@ -93,6 +100,10 @@ class SecurityConfig {
 			.hasRole(Role.VIEWER.name())
 			.requestMatchers(HttpMethod.POST, "/api/organisation/leave")
 			.hasRole(Role.VIEWER.name())
+			// Platform admins: organisations, usage counts, suspension. No
+			// organisation role: this gives no access to any organisation's data.
+			.requestMatchers("/api/platform/**")
+			.hasAuthority(PlatformAdmin.AUTHORITY)
 			// Owners: the audit trail.
 			.requestMatchers(HttpMethod.GET, "/api/organisation/audit")
 			.hasRole(Role.OWNER.name())
@@ -114,6 +125,7 @@ class SecurityConfig {
 			.addFilterBefore(organisationAccess, AuthorizationFilter.class)
 			.oauth2Login((login) -> login
 				.authorizationEndpoint((endpoint) -> endpoint.authorizationRequestResolver(resolver(registrations)))
+				.userInfoEndpoint((userInfo) -> userInfo.userAuthoritiesMapper(SecurityConfig::platformAdminFromToken))
 				.successHandler(auditTrail.afterLogin()))
 			.logout((logout) -> logout.addLogoutHandler(auditTrail.onLogout()).logoutSuccessHandler(logoutSuccess))
 			.csrf((csrf) -> csrf.spa().ignoringRequestMatchers(internal))
@@ -121,6 +133,25 @@ class SecurityConfig {
 				.defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), api)
 				.defaultAccessDeniedHandlerFor(SecurityConfig::refuseWithCode, api));
 		return http.build();
+	}
+
+	/**
+	 * A platform admin is a Keycloak realm role ("platform-admin"), put into
+	 * the ID token by a mapper as the claim "roles". Read once at login: a
+	 * role removed in Keycloak counts from the next login.
+	 */
+	private static Collection<? extends GrantedAuthority> platformAdminFromToken(
+			Collection<? extends GrantedAuthority> authorities) {
+		List<GrantedAuthority> mapped = new ArrayList<>(authorities);
+		for (GrantedAuthority authority : authorities) {
+			if (authority instanceof OidcUserAuthority oidc) {
+				Object roles = oidc.getIdToken().getClaims().get("roles");
+				if (roles instanceof Collection<?> list && list.contains(PlatformAdmin.KEYCLOAK_ROLE)) {
+					mapped.add(new SimpleGrantedAuthority(PlatformAdmin.AUTHORITY));
+				}
+			}
+		}
+		return mapped;
 	}
 
 	/**
@@ -149,6 +180,9 @@ class SecurityConfig {
 		String code;
 		if (denied instanceof CsrfException) {
 			code = "csrf";
+		}
+		else if (request.getAttribute(OrganisationAccessFilter.SUSPENDED) != null) {
+			code = "organisation_suspended";
 		}
 		else if (request.getAttribute(CurrentMember.ATTRIBUTE) == null) {
 			code = "no_organisation";
