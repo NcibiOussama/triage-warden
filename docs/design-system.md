@@ -93,6 +93,9 @@ readers work without extra code.
 | Field | `tw-field` with a `label` and a `tw-input` | A visible label above every input, never only a placeholder. Help text in `tw-field__help`. |
 | Form grid | `tw-form-grid`, `tw-form-grid__wide` | Two columns on a wide screen, one on a narrow screen. |
 | Alert | `tw-alert`, plus `--warning`, `--danger` | Errors use `role="alert"` and sit next to what caused them. |
+| File drop | `<app-file-drop>` (`console/src/app/ui/file-drop.ts`) | Every file input. A dashed zone to drop a file or click to choose one; the real input stays in the page for the keyboard. Shows the name and size once chosen, with Remove. Checks the extension of a dropped file. |
+| Activity log | `<app-activity-log>` | The live log of a report, like a terminal: time, a mark (› step, └ sub-step, ✓ success, ✕ error) and a sentence. Monospace on `--tw-surface-2`. Values from outside are plain text. |
+| Flow diagram | `<app-flow-diagram>` | A workflow as a column of steps with side paths. Owner styles: client (surface), platform (surface 2), agent (brand soft), outside service (dashed), sandbox (brand soft, dashed), human decision (amber border). Always next to the same steps as text. |
 
 ## Layout
 

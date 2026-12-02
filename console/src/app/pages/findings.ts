@@ -2,6 +2,9 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { FileDrop } from '../ui/file-drop';
+import { ActivityLog } from './activity-log';
+
 import { MessageKey, en } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
 
@@ -76,7 +79,7 @@ const SEVERITIES: readonly { severity: Severity; label: MessageKey; badge: strin
  */
 @Component({
   selector: 'app-findings-page',
-  imports: [RouterLink],
+  imports: [RouterLink, FileDrop, ActivityLog],
   templateUrl: './findings.html',
   styleUrl: './findings.css',
 })
@@ -171,27 +174,18 @@ export class FindingsPage {
       });
   }
 
-  protected chooseFile(input: HTMLInputElement): void {
-    this.error.set(null);
-    this.file.set(input.files?.item(0) ?? null);
-  }
-
-  protected chooseSource(input: HTMLInputElement): void {
-    this.error.set(null);
-    this.source.set(input.files?.item(0) ?? null);
-  }
-
   protected contextLabel(verdict: Triage): MessageKey {
     const key = `triage.context.${verdict.contextKind}`;
     // The kind comes from the network: use it only if it is one of ours.
     return key in en ? (key as MessageKey) : 'triage.context.snippet';
   }
 
-  protected importFile(
-    event: Event,
-    input: HTMLInputElement,
-    sourceInput: HTMLInputElement,
-  ): void {
+  /** True while a job of the shown report runs: the activity log is then live. */
+  protected readonly busy = computed(
+    () => this.importing() || Object.keys(this.triaging()).length > 0,
+  );
+
+  protected importFile(event: Event): void {
     event.preventDefault();
     const file = this.file();
     if (this.importing()) {
@@ -223,8 +217,6 @@ export class FindingsPage {
         this.importing.set(false);
         this.file.set(null);
         this.source.set(null);
-        input.value = '';
-        sourceInput.value = '';
         this.loadScans(scan.id);
       },
       error: (failure: HttpErrorResponse) => {

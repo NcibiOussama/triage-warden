@@ -16,6 +16,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.github.ncibioussama.triagewarden.activity.ActivityLog;
+import io.github.ncibioussama.triagewarden.activity.ActivityLog.Level;
+
 @Service
 class ScanService implements Findings {
 
@@ -33,8 +36,11 @@ class ScanService implements Findings {
 
 	private final SourceArchive archive;
 
+	private final ActivityLog activity;
+
 	ScanService(ScanRepository scans, FindingRepository findings, SarifParser parser, SourceFileRepository sources,
-			SourceArchive archive) {
+			SourceArchive archive, ActivityLog activity) {
+		this.activity = activity;
 		this.scans = scans;
 		this.findings = findings;
 		this.parser = parser;
@@ -68,6 +74,16 @@ class ScanService implements Findings {
 		scans.save(scan);
 		findings.saveAll(rows);
 		sources.saveAll(files);
+		// In the same transaction: a refused import leaves no log behind.
+		activity.record(scan.getId(), null, Level.INFO, "import.parsed",
+				Map.of("file", scan.getName(), "tool", scan.getTool(), "total", rows.size()));
+		if (sourceZip != null) {
+			activity.record(scan.getId(), null, Level.INFO, "import.source",
+					Map.of("kept", files.size(), "wanted", paths.size()));
+		}
+		else {
+			activity.record(scan.getId(), null, Level.INFO, "import.no_source", Map.of());
+		}
 		return ScanView.of(scan);
 	}
 

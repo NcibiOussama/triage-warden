@@ -166,6 +166,30 @@ class ScanApiTests {
 	}
 
 	@Test
+	void logsWhatTheImportRead() throws Exception {
+		byte[] archive = Uploads.zip(Map.of("src/main/java/com/example/UserRepository.java", "class A {}"));
+		String id = id(Uploads.upload(port, "semgrep.sarif", sample(), archive));
+
+		String log = HttpClient.newHttpClient()
+			.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/scans/" + id + "/activity"))
+				.build(), HttpResponse.BodyHandlers.ofString())
+			.body();
+
+		assertThat(log).contains("\"code\":\"import.parsed\"", "\"file\":\"semgrep.sarif\"", "\"total\":5",
+				"\"code\":\"import.source\"", "\"kept\":1", "\"wanted\":4");
+	}
+
+	@Autowired
+	private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+	@Test
+	void leavesNoLogWhenAnImportIsRefused() throws Exception {
+		Uploads.upload(port, "semgrep.sarif", sample(), "not a zip".getBytes(StandardCharsets.UTF_8));
+
+		assertThat(jdbc.queryForObject("select count(*) from activity_event", Integer.class)).isZero();
+	}
+
+	@Test
 	void deletesAScanWithItsFindings() throws Exception {
 		String id = id(upload("semgrep.sarif", sample()));
 

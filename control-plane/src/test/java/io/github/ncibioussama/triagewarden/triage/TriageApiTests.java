@@ -290,6 +290,59 @@ class TriageApiTests {
 	}
 
 	@Test
+	void logsEveryStepOfATriageInOrderWithoutThePromptOrTheKey() throws Exception {
+		String answer = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"from the model\"}}]}";
+		try (var provider = new LocalProvider(200, answer)) {
+			addProvider(provider.baseUrl() + "/v1");
+			agent.gatewayPort = port;
+
+			send("POST", "/api/findings/" + findingId + "/triage", null);
+		}
+
+		String log = send("GET", "/api/scans/" + scanId + "/activity", null).body();
+		assertThat(codes(log)).containsExactly("import.parsed", "import.no_source", "triage.started", "llm.call",
+				"llm.answer", "triage.context", "triage.verdict");
+		assertThat(log).contains("\"provider\":\"Test\"", "\"model\":\"test-model\"", "\"kind\":\"method\"",
+				"\"verdict\":\"TRUE_POSITIVE\"", "\"rule\":\"java.sqli\"",
+				"\"location\":\"src/UserRepository.java:88\"", "\"findingId\":\"" + findingId + "\"");
+		assertThat(log).doesNotContain(KEY).doesNotContain("from the model").doesNotContain("\"system\"");
+	}
+
+	@Test
+	void logsWhyATriageFailed() throws Exception {
+		send("POST", "/api/findings/" + findingId + "/triage", null);
+
+		String log = send("GET", "/api/scans/" + scanId + "/activity", null).body();
+		assertThat(codes(log)).endsWith("triage.started", "triage.failed");
+		assertThat(log).contains("\"level\":\"ERROR\"", "\"reason\":\"no_provider\"");
+	}
+
+	@Test
+	void givesOnlyTheEventsAfterTheLastOneTheConsoleHas() throws Exception {
+		String all = send("GET", "/api/scans/" + scanId + "/activity", null).body();
+		Matcher ids = Pattern.compile("\"id\":(\\d+)").matcher(all);
+		long last = 0;
+		while (ids.find()) {
+			last = Long.parseLong(ids.group(1));
+		}
+
+		send("POST", "/api/findings/" + findingId + "/triage", null);
+
+		String fresh = send("GET", "/api/scans/" + scanId + "/activity?after=" + last, null).body();
+		assertThat(codes(fresh)).containsExactly("triage.started", "triage.failed");
+		assertThat(send("GET", "/api/scans/" + UUID.randomUUID() + "/activity", null).body()).isEqualTo("[]");
+	}
+
+	private static java.util.List<String> codes(String json) {
+		Matcher matcher = Pattern.compile("\"code\":\"([a-z_.]+)\"").matcher(json);
+		java.util.List<String> codes = new java.util.ArrayList<>();
+		while (matcher.find()) {
+			codes.add(matcher.group(1));
+		}
+		return codes;
+	}
+
+	@Test
 	void refusesAGatewayCallWithoutAValidSessionToken() throws Exception {
 		for (String token : new String[] { null, "", "made-up-token" }) {
 			HttpResponse<String> response = callGateway(port, token);

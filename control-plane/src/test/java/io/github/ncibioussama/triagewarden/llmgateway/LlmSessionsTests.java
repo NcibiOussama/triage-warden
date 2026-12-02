@@ -18,24 +18,43 @@ class LlmSessionsTests {
 
 	private final UUID provider = UUID.randomUUID();
 
+	private final UUID scan = UUID.randomUUID();
+
+	private final UUID finding = UUID.randomUUID();
+
+	private String open() {
+		return sessions.openSession(provider, scan, finding);
+	}
+
+	private java.util.Optional<UUID> providerOf(String token) {
+		return sessions.use(token).map(LlmSessions.SessionInfo::providerId);
+	}
+
 	@Test
 	void givesTheProviderOfAnOpenSession() {
-		String token = sessions.openSession(provider);
+		String token = open();
 
-		assertThat(sessions.use(token)).contains(provider);
+		assertThat(providerOf(token)).contains(provider);
+	}
+
+	@Test
+	void remembersWhichReportAndFindingTheSessionServes() {
+		String token = open();
+
+		assertThat(sessions.use(token)).contains(new LlmSessions.SessionInfo(provider, scan, finding));
 	}
 
 	@Test
 	void givesADifferentLongTokenEachTime() {
-		String first = sessions.openSession(provider);
-		String second = sessions.openSession(provider);
+		String first = open();
+		String second = open();
 
 		assertThat(first).isNotEqualTo(second).hasSizeGreaterThanOrEqualTo(43);
 	}
 
 	@Test
 	void refusesAnUnknownOrMissingToken() {
-		sessions.openSession(provider);
+		open();
 
 		assertThat(sessions.use("not-a-token")).isEmpty();
 		assertThat(sessions.use("")).isEmpty();
@@ -44,20 +63,20 @@ class LlmSessionsTests {
 
 	@Test
 	void allowsOnlyAFewCalls() {
-		String token = sessions.openSession(provider);
+		String token = open();
 
 		for (int call = 0; call < LlmSessions.MAX_CALLS; call++) {
-			assertThat(sessions.use(token)).contains(provider);
+			assertThat(providerOf(token)).contains(provider);
 		}
 		assertThat(sessions.use(token)).isEmpty();
 	}
 
 	@Test
 	void expires() {
-		String token = sessions.openSession(provider);
+		String token = open();
 
 		clock.advance(LlmSessions.LIFETIME.minusSeconds(1));
-		assertThat(sessions.use(token)).contains(provider);
+		assertThat(providerOf(token)).contains(provider);
 
 		clock.advance(Duration.ofSeconds(1));
 		assertThat(sessions.use(token)).isEmpty();

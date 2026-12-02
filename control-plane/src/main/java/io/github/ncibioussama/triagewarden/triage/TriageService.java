@@ -7,6 +7,8 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import io.github.ncibioussama.triagewarden.activity.ActivityLog;
+import io.github.ncibioussama.triagewarden.activity.ActivityLog.Level;
 import io.github.ncibioussama.triagewarden.agentruntime.AgentRuntime;
 import io.github.ncibioussama.triagewarden.agentruntime.AgentRuntime.AgentRuntimeException;
 import io.github.ncibioussama.triagewarden.agentruntime.AgentRuntime.TriageAnswer;
@@ -35,24 +37,46 @@ class TriageService {
 
 	private final TriageResultRepository results;
 
+	private final ActivityLog activity;
+
 	TriageService(Findings findings, LlmProviders providers, LlmGateway gateway, AgentRuntime agentRuntime,
-			TriageResultRepository results) {
+			TriageResultRepository results, ActivityLog activity) {
 		this.findings = findings;
 		this.providers = providers;
 		this.gateway = gateway;
 		this.agentRuntime = agentRuntime;
 		this.results = results;
+		this.activity = activity;
 	}
 
 	/** Not in a database transaction: the call to the LLM can take a minute. */
 	TriageView triage(UUID findingId, String language) {
 		FindingSnapshot finding = findings.find(findingId)
 			.orElseThrow(() -> new TriageException(HttpStatus.NOT_FOUND, "not_found"));
+		String location = finding.filePath() == null ? "?"
+				: finding.filePath() + (finding.startLine() == null ? "" : ":" + finding.startLine());
+		activity.record(finding.scanId(), findingId, Level.INFO, "triage.started",
+				java.util.Map.of("rule", finding.ruleId(), "location", location));
+		try {
+			TriageView view = run(finding, language);
+			activity.record(finding.scanId(), findingId, Level.SUCCESS, "triage.verdict",
+					java.util.Map.of("verdict", view.verdict().name(), "confidence", view.confidence()));
+			return view;
+		}
+		catch (TriageException ex) {
+			activity.record(finding.scanId(), findingId, Level.ERROR, "triage.failed",
+					java.util.Map.of("reason", ex.code()));
+			throw ex;
+		}
+	}
+
+	private TriageView run(FindingSnapshot finding, String language) {
+		UUID findingId = finding.id();
 		LlmProviderAccess provider = defaultProvider();
 
 		TriageAnswer answer;
 		try {
-			answer = agentRuntime.triage(new TriageRequest(gateway.openSession(provider.id()),
+			answer = agentRuntime.triage(new TriageRequest(gateway.openSession(provider.id(), finding.scanId(), findingId),
 					"fr".equals(language) ? "fr" : "en", finding.ruleId(), finding.message(),
 					finding.severity().name(), finding.filePath(), finding.startLine(), finding.endLine(),
 					finding.snippet(), finding.sourceContent()));
@@ -76,6 +100,8 @@ class TriageService {
 		TriageResult result = results.findById(findingId).orElseGet(() -> new TriageResult(findingId, finding.scanId()));
 		String contextKind = CONTEXT_KINDS.contains(answer.contextKind()) ? answer.contextKind() : "snippet";
 		int contextLines = answer.contextLines() == null ? 0 : Math.clamp(answer.contextLines(), 0, 100_000);
+		activity.record(finding.scanId(), findingId, Level.INFO, "triage.context",
+				java.util.Map.of("kind", contextKind, "lines", contextLines));
 		result.record(verdict, confidence, reason, provider.name(), provider.model(), contextKind, contextLines,
 				Instant.now());
 		return results.save(result).view();

@@ -7,37 +7,21 @@
   <div class="tw-card__header">
     <h2>{{ t('findings.import.title') }}</h2>
   </div>
-  <form
-    class="tw-card__body import"
-    (submit)="importFile($event, fileInput, sourceInput)"
-    novalidate
-  >
-    <div class="tw-field">
-      <label for="sarif-file">{{ t('findings.import.file') }}</label>
-      <input
-        #fileInput
-        id="sarif-file"
-        class="tw-input file"
-        type="file"
-        accept=".sarif,.json,application/json"
-        aria-describedby="sarif-help"
-        (change)="chooseFile(fileInput)"
-      />
-      <span id="sarif-help" class="tw-field__help">{{ t('findings.import.help') }}</span>
-    </div>
-    <div class="tw-field">
-      <label for="source-zip">{{ t('findings.import.source') }}</label>
-      <input
-        #sourceInput
-        id="source-zip"
-        class="tw-input file"
-        type="file"
-        accept=".zip,application/zip"
-        aria-describedby="source-help"
-        (change)="chooseSource(sourceInput)"
-      />
-      <span id="source-help" class="tw-field__help">{{ t('findings.import.sourceHelp') }}</span>
-    </div>
+  <form class="tw-card__body import" (submit)="importFile($event)" novalidate>
+    <app-file-drop
+      inputId="sarif-file"
+      accept=".sarif,.json,application/json"
+      [label]="t('findings.import.file')"
+      [help]="t('findings.import.help')"
+      [(file)]="file"
+    />
+    <app-file-drop
+      inputId="source-zip"
+      accept=".zip,application/zip"
+      [label]="t('findings.import.source')"
+      [help]="t('findings.import.sourceHelp')"
+      [(file)]="source"
+    />
     <button type="submit" class="tw-btn tw-btn--primary" [disabled]="importing()">
       {{ t(importing() ? 'findings.import.importing' : 'findings.import.button') }}
     </button>
@@ -107,6 +91,8 @@
             </span>
           }
         </div>
+
+        <app-activity-log [scanId]="scan.id" [live]="busy()" />
 
         <p class="tw-card__body notice"><span class="tw-alert">{{ t('triage.notice') }}</span></p>
 
