@@ -278,6 +278,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-01 | Closed source, hosted only, international, Claude tokens with a fee plus client keys |
 | 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
 | 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
+| 2026-12-02 | D1b part 2: OWASP Benchmark Python added; `evals/prepare_dataset.py` builds one sample from several languages (`--set`), 87 findings, the Java part unchanged |
 | 2026-12-02 | D1b part 1: benchmark inside the platform (import, background runs, Benchmark section for platform admins, Top models card for everyone). Owner chose: inside the platform; Java, Python and injection cases |
 | 2026-12-02 | D1a verdict review: Confirm/Reject on each verdict for reviewers, accuracy per model on the Settings page |
 | 2026-12-02 | C1 and C2: token meter in the gateway, monthly limit checked before each call, usage card for admins and owners, limit editor for platform admins |
