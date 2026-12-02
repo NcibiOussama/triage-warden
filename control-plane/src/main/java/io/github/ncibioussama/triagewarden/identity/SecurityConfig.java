@@ -8,7 +8,11 @@ import java.util.Set;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
@@ -22,9 +26,14 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
+import io.github.ncibioussama.triagewarden.organisation.CurrentMember;
+import io.github.ncibioussama.triagewarden.organisation.OrganisationAccessFilter;
+import io.github.ncibioussama.triagewarden.organisation.Role;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -33,6 +42,8 @@ import jakarta.servlet.http.HttpServletResponse;
  *
  * - Every /api address needs a logged-in user. Without one it answers 401,
  * never a redirect: the console decides what to show.
+ * - Most /api addresses also need a role in the user's current organisation
+ * (see the rules below and organisation.Role). Without it: 403 with a code.
  * - Login is the OpenID Connect "authorization code" flow with PKCE against
  * Keycloak. The tokens stay in the server session.
  * - The browser gets a session cookie (HttpOnly, SameSite=Lax) and a CSRF
@@ -53,8 +64,8 @@ class SecurityConfig {
 	private static final Set<String> LANGUAGES = Set.of("en", "fr");
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, ClientRegistrationRepository registrations)
-			throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, ClientRegistrationRepository registrations,
+			OrganisationAccessFilter organisationAccess) throws Exception {
 		var api = PathPatternRequestMatcher.withDefaults().matcher("/api/**");
 		var internal = PathPatternRequestMatcher.withDefaults().matcher("/internal/**");
 		var logoutSuccess = new OidcClientInitiatedLogoutSuccessHandler(registrations);
@@ -69,16 +80,82 @@ class SecurityConfig {
 			.permitAll()
 			.requestMatchers(internal)
 			.permitAll()
+			// Any logged-in user, even without an organisation yet.
+			.requestMatchers(HttpMethod.GET, "/api/me")
+			.authenticated()
+			.requestMatchers(HttpMethod.PUT, "/api/me/organisation")
+			.authenticated()
+			.requestMatchers(HttpMethod.POST, "/api/organisations", "/api/invitations/preview",
+					"/api/invitations/accept")
+			.authenticated()
+			// Admins: the organisation itself, its members and invitations, the settings.
+			.requestMatchers(HttpMethod.GET, "/api/organisation/members")
+			.hasRole(Role.VIEWER.name())
+			.requestMatchers(HttpMethod.POST, "/api/organisation/leave")
+			.hasRole(Role.VIEWER.name())
+			.requestMatchers("/api/organisation", "/api/organisation/**", "/api/settings/**")
+			.hasRole(Role.ADMIN.name())
+			// Reviewers: import and delete reports, run triage.
+			.requestMatchers(HttpMethod.POST, "/api/scans", "/api/findings/*/triage")
+			.hasRole(Role.REVIEWER.name())
+			.requestMatchers(HttpMethod.DELETE, "/api/scans/*")
+			.hasRole(Role.REVIEWER.name())
+			// Viewers: read everything else of the organisation.
+			.requestMatchers(HttpMethod.GET, "/api/**")
+			.hasRole(Role.VIEWER.name())
+			// Any other API address or method is refused until a rule allows it.
+			.requestMatchers(api)
+			.denyAll()
 			.anyRequest()
 			.authenticated())
+			.addFilterBefore(organisationAccess, AuthorizationFilter.class)
 			.oauth2Login((login) -> login
 				.authorizationEndpoint((endpoint) -> endpoint.authorizationRequestResolver(resolver(registrations)))
 				.defaultSuccessUrl("/", true))
 			.logout((logout) -> logout.logoutSuccessHandler(logoutSuccess))
 			.csrf((csrf) -> csrf.spa().ignoringRequestMatchers(internal))
 			.exceptionHandling((errors) -> errors
-				.defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), api));
+				.defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), api)
+				.defaultAccessDeniedHandlerFor(SecurityConfig::refuseWithCode, api));
 		return http.build();
+	}
+
+	/**
+	 * Owner > admin > reviewer > viewer: a rule that asks for "viewer" lets
+	 * every role in, a rule that asks for "admin" lets owners and admins in.
+	 */
+	@Bean
+	static RoleHierarchy roleHierarchy() {
+		return RoleHierarchyImpl.withDefaultRolePrefix()
+			.role(Role.OWNER.name())
+			.implies(Role.ADMIN.name())
+			.role(Role.ADMIN.name())
+			.implies(Role.REVIEWER.name())
+			.role(Role.REVIEWER.name())
+			.implies(Role.VIEWER.name())
+			.build();
+	}
+
+	/**
+	 * A 403 with a code the console understands: "csrf" (the token is missing
+	 * or wrong), "no_organisation" (the user has none yet) or "forbidden" (the
+	 * role is not enough).
+	 */
+	private static void refuseWithCode(HttpServletRequest request, HttpServletResponse response,
+			AccessDeniedException denied) throws IOException {
+		String code;
+		if (denied instanceof CsrfException) {
+			code = "csrf";
+		}
+		else if (request.getAttribute(CurrentMember.ATTRIBUTE) == null) {
+			code = "no_organisation";
+		}
+		else {
+			code = "forbidden";
+		}
+		response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+		response.setContentType("application/json");
+		response.getWriter().write("{\"code\":\"" + code + "\"}");
 	}
 
 	/** {"redirectUrl": "..."} instead of a 302. */

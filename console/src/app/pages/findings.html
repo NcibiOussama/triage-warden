@@ -3,6 +3,7 @@
   <p class="tw-muted">{{ t('findings.subtitle') }}</p>
 </header>
 
+@if (canReview()) {
 <section class="tw-card">
   <div class="tw-card__header">
     <h2>{{ t('findings.import.title') }}</h2>
@@ -30,6 +31,8 @@
     }
   </form>
 </section>
+
+}
 
 <section class="tw-card" aria-live="polite">
   @switch (loadState()) {
@@ -63,6 +66,7 @@
             </span>
           </div>
 
+          @if (canReview()) {
           <div class="row">
             @if (confirmingDelete()) {
               <button type="button" class="tw-btn tw-btn--danger tw-btn--sm" (click)="remove()">
@@ -81,6 +85,7 @@
               </button>
             }
           </div>
+          }
         </div>
 
         <div class="tw-card__body summary">
@@ -147,6 +152,7 @@
                             {{ t(contextLabel(verdict), { lines: verdict.contextLines }) }}.
                           </p>
                         }
+                        @if (canReview()) {
                         <button
                           type="button"
                           class="tw-btn tw-btn--sm"
@@ -161,6 +167,7 @@
                             {{ t('triage.run') }}
                           }
                         </button>
+                        }
                         @if (triageErrors()[finding.id]; as message) {
                           <p class="tw-alert tw-alert--danger" role="alert">
                             {{ t(message) }}

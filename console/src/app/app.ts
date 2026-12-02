@@ -1,4 +1,5 @@
 import { Component, effect, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import {
   ActivatedRouteSnapshot,
@@ -13,6 +14,8 @@ import { AuthService } from './auth';
 import { MessageKey } from './i18n/en';
 import { I18n } from './i18n/i18n';
 import { Logo } from './logo';
+import { InvitePage } from './pages/invite';
+import { OnboardingPage } from './pages/onboarding';
 import { SignInPage } from './pages/sign-in';
 import { ThemeService } from './theme';
 
@@ -27,7 +30,7 @@ interface NavLink {
  * A visitor who is not logged in sees only the sign-in page.
  */
 @Component({
-  imports: [Logo, RouterLink, RouterLinkActive, RouterOutlet, SignInPage],
+  imports: [Logo, RouterLink, RouterLinkActive, RouterOutlet, SignInPage, OnboardingPage, InvitePage],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -36,10 +39,14 @@ export class App {
   protected readonly t = inject(I18n).t;
   protected readonly auth = inject(AuthService);
 
+  /** An invitation link is opened outside the shell, before any other page. */
+  protected readonly onInvitePage = inject(DOCUMENT).location.pathname === '/invite';
+
   protected readonly links: NavLink[] = [
     { path: '/', label: 'nav.status', exact: true },
     { path: '/findings', label: 'nav.findings', exact: false },
     { path: '/how-it-works', label: 'nav.howItWorks', exact: false },
+    { path: '/organisation', label: 'nav.organisation', exact: false },
   ];
 
   protected readonly settingsLink: NavLink = {

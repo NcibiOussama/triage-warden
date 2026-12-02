@@ -58,6 +58,8 @@ These are the owner's preferences. Follow them.
 | Client data | Isolated per client; platform admins never see code or findings | 2026-12-01 |
 | Stack | Angular console, Spring Boot control plane (modular monolith), Python AI service | 2026-12-01 |
 | Login | Keycloak hosted by us, behind the same address as the console (`/auth`). Spring is the only OpenID Connect client ("backend for frontend"): authorization code with PKCE, tokens kept in the server session, the browser holds only an HttpOnly SameSite=Lax cookie plus a CSRF cookie. Email and password first; Google, Microsoft and GitHub later | 2026-12-02 |
+| Organisations and roles | Every user works in an organisation. Roles: owner > admin > reviewer > viewer, each with the rights of the ones below. The role is read from the database on every API request (never cached in the session), so a change counts at once. An organisation always keeps one owner. A user may be in up to 10 organisations and chooses the current one | 2026-12-02 |
+| Invitations | A link, not an email (no email sender yet): 32 random bytes, only the SHA-256 kept, 7 days, one use, only for the invited email. The secret is after `#` in the link so it never reaches a server log, and it travels in request bodies | 2026-12-02 |
 | Tests with login | API tests start a real Keycloak and a real PostgreSQL with Testcontainers and log in through the Keycloak form; H2 removed | 2026-12-02 |
 | Theme scans | Clients can scan for a whole list or one item: OWASP Top 10, OWASP Top 10 for LLM Applications, OWASP API Security Top 10, CWE Top 25, and others | 2026-12-02 |
 | DAST | ZAP reports are imported and linked to code as leads for the agent; we do not attack client sites ourselves at first | 2026-12-02 |
@@ -123,7 +125,16 @@ Browser ──> console (Angular + nginx, the only published port, 127.0.0.1:420
   nginx never forwards the Keycloak admin pages (`/auth/admin/` is 404).
   `/internal` (the LLM gateway) stays outside the login: nginx does not
   forward it and the gateway checks its own session token.
-- **Not done yet:** organisations, row-level security (roadmap Phase A).
+- **Roles:** the security rules give each API address a minimum role
+  (viewer reads, reviewer imports and triages, admin manages settings and
+  members, owner manages owners); any other API address is refused. A user
+  without an organisation can only create one or accept an invitation. A
+  refusal is a 403 with a code: `no_organisation`, `forbidden` or `csrf`.
+  Members are looked up inside the current organisation only, so an id from
+  another organisation is "not found".
+- **Not done yet:** reports and providers do not belong to an organisation
+  yet, so every organisation sees the same data; row-level security comes
+  with it (roadmap A3).
 
 ## 6. The AI, in simple words
 
@@ -226,6 +237,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-01 | Closed source, hosted only, international, Claude tokens with a fee plus client keys |
 | 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
 | 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
+| 2026-12-02 | A2 organisations and roles: create an organisation on first login, invite by link, change roles, remove and leave; console pages for onboarding, invitations and the organisation; buttons hidden by role (the server checks anyway) |
 | 2026-12-02 | Phase A started. A1 login: Keycloak 26 behind `/auth`, Spring as the OpenID Connect client (PKCE, server-side tokens, session and CSRF cookies), sign-in page in the console, sign-out ends both sessions. Sign-out answers JSON with the Keycloak address because the console posts it with the CSRF header. Tests log in for real (Testcontainers) |
 
 ## 11. Words used in this project

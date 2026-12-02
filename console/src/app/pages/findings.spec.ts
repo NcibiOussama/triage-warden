@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { I18n } from '../i18n/i18n';
 import { ACTIVITY_POLL_MS } from './activity-log';
 import { FindingsPage } from './findings';
+import { signInAs } from '../auth.testing';
 
 const API = '/api/scans';
 
@@ -63,6 +64,7 @@ describe('FindingsPage', () => {
         { provide: ACTIVITY_POLL_MS, useValue: 60_000 },
       ],
     }).compileComponents();
+    signInAs('OWNER');
     fixture = TestBed.createComponent(FindingsPage);
     http = TestBed.inject(HttpTestingController);
     element = fixture.nativeElement as HTMLElement;
@@ -377,5 +379,16 @@ describe('FindingsPage', () => {
     await loaded([]);
 
     expect(element.textContent).toContain('No report yet');
+  });
+
+  it('shows a viewer the findings without import, triage or delete', async () => {
+    await loaded();
+    signInAs('VIEWER');
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('java.sqli');
+    expect(element.querySelector('app-file-drop')).toBeNull();
+    expect(element.textContent).not.toContain('Delete this report');
+    expect(element.querySelectorAll('tbody button')).toHaveLength(0);
   });
 });

@@ -1,0 +1,72 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tw-space-6);
+  max-width: 64rem;
+}
+
+header h1 {
+  margin: 0 0 var(--tw-space-2);
+}
+
+header p {
+  margin: 0;
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tw-space-3);
+  margin-top: var(--tw-space-4);
+}
+
+.inline .tw-field {
+  flex: 1 1 16rem;
+}
+
+.who {
+  font-weight: 600;
+}
+
+.email {
+  display: block;
+  font-size: var(--tw-text-sm);
+}
+
+td.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+td.actions .tw-btn + .tw-btn {
+  margin-left: var(--tw-space-2);
+}
+
+.tw-input--sm {
+  min-height: 2rem;
+  padding-block: 0;
+}
+
+.leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tw-space-3);
+  border-top: 1px solid var(--tw-border);
+}
+
+.link p {
+  margin: 0 0 var(--tw-space-3);
+}
+
+.copy {
+  display: flex;
+  gap: var(--tw-space-2);
+  margin-bottom: var(--tw-space-3);
+}
+
+.copy .tw-input {
+  flex: 1;
+  min-width: 0;
+}

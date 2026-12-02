@@ -44,6 +44,7 @@
   </div>
 </section>
 
+@if (isAdmin) {
 <section class="tw-card">
   <div class="tw-card__header">
     <h2>{{ t('settings.llm.title') }}</h2>
@@ -57,7 +58,6 @@
   <div class="tw-card__body notes">
     <p>{{ t('settings.llm.help') }}</p>
     <p class="tw-alert">{{ t('settings.llm.keyNotice') }}</p>
-    <p class="tw-alert tw-alert--warning">{{ t('settings.llm.noLoginWarning') }}</p>
     @if (listError(); as error) {
       <p class="tw-alert tw-alert--danger" role="alert">{{ t(error) }}</p>
     }
@@ -282,3 +282,4 @@
     }
   }
 </section>
+}

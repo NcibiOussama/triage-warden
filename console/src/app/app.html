@@ -6,59 +6,78 @@
     <app-sign-in />
   }
   @default {
-    <a class="skip" href="#main">{{ t('app.skip') }}</a>
+    @if (onInvitePage) {
+      <app-invite />
+    } @else if (!auth.me()?.organisation) {
+      <app-onboarding />
+    } @else {
+      <a class="skip" href="#main">{{ t('app.skip') }}</a>
 
-    <div class="shell">
-      <aside class="side">
-        <a class="brand" routerLink="/">
-          <app-logo />
-          <span class="tw-wordmark"><span>Triage</span> Warden</span>
-        </a>
+      <div class="shell">
+        <aside class="side">
+          <a class="brand" routerLink="/">
+            <app-logo />
+            <span class="tw-wordmark"><span>Triage</span> Warden</span>
+          </a>
 
-        <nav [attr.aria-label]="t('nav.main')">
-          @for (link of links; track link.path) {
+          <nav [attr.aria-label]="t('nav.main')">
+            @for (link of links; track link.path) {
+              <a
+                [routerLink]="link.path"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="{ exact: link.exact }"
+                ariaCurrentWhenActive="page"
+              >
+                {{ t(link.label) }}
+              </a>
+            }
             <a
-              [routerLink]="link.path"
+              class="last"
+              [routerLink]="settingsLink.path"
               routerLinkActive="active"
-              [routerLinkActiveOptions]="{ exact: link.exact }"
               ariaCurrentWhenActive="page"
             >
-              {{ t(link.label) }}
+              {{ t(settingsLink.label) }}
             </a>
-          }
-          <a
-            class="last"
-            [routerLink]="settingsLink.path"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
-          >
-            {{ t(settingsLink.label) }}
-          </a>
-        </nav>
+          </nav>
 
-        @if (auth.me(); as me) {
-          <div class="user">
-            <div class="user__who">
-              <span class="user__name">{{ me.name || me.username }}</span>
-              @if (me.email && me.email !== (me.name || me.username)) {
-                <span class="user__email">{{ me.email }}</span>
+          @if (auth.me(); as me) {
+            <div class="user">
+              @if (me.organisations.length > 1) {
+                <select
+                  class="tw-input org-switch"
+                  [attr.aria-label]="t('org.switch')"
+                  (change)="auth.chooseOrganisation($any($event.target).value)"
+                >
+                  @for (org of me.organisations; track org.id) {
+                    <option [value]="org.id" [selected]="org.id === me.organisation?.id">{{ org.name }}</option>
+                  }
+                </select>
+              } @else {
+                <span class="user__org">{{ me.organisation?.name }}</span>
               }
+              <div class="user__who">
+                <span class="user__name">{{ me.name || me.username }}</span>
+                @if (me.email && me.email !== (me.name || me.username)) {
+                  <span class="user__email">{{ me.email }}</span>
+                }
+              </div>
+              <button
+                type="button"
+                class="tw-btn tw-btn--ghost tw-btn--sm"
+                [disabled]="auth.signingOut()"
+                (click)="auth.signOut()"
+              >
+                {{ t('auth.signOut') }}
+              </button>
             </div>
-            <button
-              type="button"
-              class="tw-btn tw-btn--ghost tw-btn--sm"
-              [disabled]="auth.signingOut()"
-              (click)="auth.signOut()"
-            >
-              {{ t('auth.signOut') }}
-            </button>
-          </div>
-        }
-      </aside>
+          }
+        </aside>
 
-      <main id="main" tabindex="-1">
-        <router-outlet />
-      </main>
-    </div>
+        <main id="main" tabindex="-1">
+          <router-outlet />
+        </main>
+      </div>
+    }
   }
 }

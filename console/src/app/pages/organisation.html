@@ -1,0 +1,214 @@
+<header>
+  <h1>{{ t('org.title') }}</h1>
+  <p class="tw-muted">{{ t('org.subtitle') }}</p>
+</header>
+
+@if (error(); as message) {
+  <p class="tw-alert tw-alert--danger" role="alert">{{ t(message) }}</p>
+}
+
+<section class="tw-card">
+  <div class="tw-card__header">
+    <h2>{{ auth.me()?.organisation?.name }}</h2>
+    <span class="tw-badge tw-badge--brand">{{ t('org.yourRole', { role: t(roleLabel(auth.role() ?? 'VIEWER')) }) }}</span>
+  </div>
+  <div class="tw-card__body">
+    <p class="tw-muted">{{ t(roleHelp(auth.role() ?? 'VIEWER')) }}</p>
+    @if (isAdmin()) {
+      <form class="inline" (submit)="rename($event)" novalidate>
+        <div class="tw-field">
+          <label for="org-name">{{ t('org.name') }}</label>
+          <input
+            id="org-name"
+            class="tw-input"
+            maxlength="80"
+            [value]="name()"
+            (input)="name.set($any($event.target).value); renamed.set(false)"
+          />
+        </div>
+        <button type="submit" class="tw-btn" [disabled]="renaming()">{{ t('org.rename') }}</button>
+        @if (renamed()) {
+          <span class="tw-muted" role="status">{{ t('org.renamed') }}</span>
+        }
+      </form>
+    }
+  </div>
+</section>
+
+<section class="tw-card">
+  <div class="tw-card__header">
+    <h2>{{ t('org.members') }}</h2>
+  </div>
+  @if (members(); as list) {
+    <div class="tw-table-wrap">
+      <table class="tw-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ t('org.col.member') }}</th>
+            <th scope="col">{{ t('org.col.role') }}</th>
+            <th scope="col">{{ t('org.col.joined') }}</th>
+            @if (isAdmin()) {
+              <th scope="col"><span class="tw-sr-only">{{ t('org.col.actions') }}</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (member of list; track member.id) {
+            <tr>
+              <td>
+                <span class="who">{{ member.name || member.email }}</span>
+                @if (member.you) {
+                  <span class="tw-muted"> ({{ t('org.you') }})</span>
+                }
+                @if (member.name && member.email) {
+                  <span class="tw-muted email">{{ member.email }}</span>
+                }
+              </td>
+              <td>
+                @if (canChange(member)) {
+                  <select
+                    class="tw-input tw-input--sm"
+                    [attr.aria-label]="t('org.roleOf', { name: member.name || member.email || '' })"
+                    (change)="changeRole(member, $any($event.target).value)"
+                  >
+                    @for (role of assignableRoles(); track role) {
+                      <option [value]="role" [selected]="role === member.role">{{ t(roleLabel(role)) }}</option>
+                    }
+                  </select>
+                } @else {
+                  {{ t(roleLabel(member.role)) }}
+                }
+              </td>
+              <td class="tw-num">{{ member.joinedAt | date: 'mediumDate' : undefined : i18n.lang() }}</td>
+              @if (isAdmin()) {
+                <td class="actions">
+                  @if (canChange(member)) {
+                    @if (confirmingRemove() === member.id) {
+                      <button type="button" class="tw-btn tw-btn--danger tw-btn--sm" (click)="remove(member)">
+                        {{ t('org.confirmRemove') }}
+                      </button>
+                      <button type="button" class="tw-btn tw-btn--sm" (click)="confirmingRemove.set(null)">
+                        {{ t('findings.cancel') }}
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="tw-btn tw-btn--ghost tw-btn--sm"
+                        (click)="confirmingRemove.set(member.id)"
+                      >
+                        {{ t('org.remove') }}
+                      </button>
+                    }
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="tw-card__body tw-muted">{{ t('findings.loading') }}</p>
+  }
+  <div class="tw-card__body leave">
+    @if (confirmingLeave()) {
+      <span>{{ t('org.leaveConfirmText') }}</span>
+      <button type="button" class="tw-btn tw-btn--danger tw-btn--sm" (click)="leave()">
+        {{ t('org.confirmLeave') }}
+      </button>
+      <button type="button" class="tw-btn tw-btn--sm" (click)="confirmingLeave.set(false)">
+        {{ t('findings.cancel') }}
+      </button>
+    } @else {
+      <button type="button" class="tw-btn tw-btn--ghost tw-btn--sm" (click)="confirmingLeave.set(true)">
+        {{ t('org.leave') }}
+      </button>
+    }
+  </div>
+</section>
+
+@if (isAdmin()) {
+  <section class="tw-card">
+    <div class="tw-card__header">
+      <h2>{{ t('org.invitations') }}</h2>
+    </div>
+    <form class="tw-card__body tw-form-grid" (submit)="invite($event)" novalidate>
+      <div class="tw-field">
+        <label for="invite-email">{{ t('org.inviteEmail') }}</label>
+        <input
+          id="invite-email"
+          class="tw-input"
+          type="email"
+          maxlength="320"
+          autocomplete="off"
+          [value]="inviteEmail()"
+          (input)="inviteEmail.set($any($event.target).value)"
+        />
+      </div>
+      <div class="tw-field">
+        <label for="invite-role">{{ t('org.inviteRole') }}</label>
+        <select id="invite-role" class="tw-input" (change)="inviteRole.set($any($event.target).value)">
+          @for (role of assignableRoles(); track role) {
+            <option [value]="role" [selected]="role === inviteRole()">{{ t(roleLabel(role)) }}</option>
+          }
+        </select>
+        <span class="tw-field__help">{{ t(roleHelp(inviteRole())) }}</span>
+      </div>
+      <div class="tw-form-grid__wide">
+        <button type="submit" class="tw-btn tw-btn--primary" [disabled]="inviting()">
+          {{ t('org.invite') }}
+        </button>
+      </div>
+    </form>
+
+    @if (createdLink(); as created) {
+      <div class="tw-card__body link" role="status">
+        <p>{{ t('org.linkReady', { email: created.email }) }}</p>
+        <div class="copy">
+          <input
+            class="tw-input tw-mono"
+            readonly
+            [value]="created.link"
+            [attr.aria-label]="t('org.link')"
+            (focus)="$any($event.target).select()"
+          />
+          <button type="button" class="tw-btn" (click)="copy(created.link)">
+            {{ t(copied() ? 'org.copied' : 'org.copy') }}
+          </button>
+        </div>
+        <p class="tw-alert tw-alert--warning">{{ t('org.linkOnce') }}</p>
+      </div>
+    }
+
+    @if (invitations().length > 0) {
+      <div class="tw-table-wrap">
+        <table class="tw-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('org.inviteEmail') }}</th>
+              <th scope="col">{{ t('org.col.role') }}</th>
+              <th scope="col">{{ t('org.col.expires') }}</th>
+              <th scope="col"><span class="tw-sr-only">{{ t('org.col.actions') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (invitation of invitations(); track invitation.id) {
+              <tr>
+                <td>{{ invitation.email }}</td>
+                <td>{{ t(roleLabel(invitation.role)) }}</td>
+                <td class="tw-num">{{ invitation.expiresAt | date: 'medium' : undefined : i18n.lang() }}</td>
+                <td class="actions">
+                  <button type="button" class="tw-btn tw-btn--ghost tw-btn--sm" (click)="revoke(invitation)">
+                    {{ t('org.revoke') }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="tw-card__body tw-muted">{{ t('org.noInvitations') }}</p>
+    }
+  </section>
+}

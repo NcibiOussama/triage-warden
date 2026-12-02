@@ -1,13 +1,28 @@
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { tap } from 'rxjs';
+
+/** Owner > admin > reviewer > viewer: each role has the rights of the ones after it. */
+export type Role = 'OWNER' | 'ADMIN' | 'REVIEWER' | 'VIEWER';
+
+export const ROLES: readonly Role[] = ['OWNER', 'ADMIN', 'REVIEWER', 'VIEWER'];
+
+/** One organisation of the user, with the user's role in it. */
+export interface OrganisationSummary {
+  id: string;
+  name: string;
+  role: Role;
+}
 
 /** Who is logged in, as /api/me returns it. */
 export interface Me {
   username: string;
   name: string | null;
   email: string | null;
+  /** The organisation the user works in now; null when they have none yet. */
+  organisation: OrganisationSummary | null;
+  organisations: OrganisationSummary[];
 }
 
 /** unknown: the first check is running. */
@@ -29,6 +44,28 @@ export class AuthService {
   readonly state = signal<AuthState>('unknown');
   readonly me = signal<Me | null>(null);
   readonly signingOut = signal(false);
+
+  /** The role in the current organisation, or null. */
+  readonly role = computed(() => this.me()?.organisation?.role ?? null);
+
+  /**
+   * True when the user's role is at least the given one. The interface uses
+   * it to hide what the user may not do; the server checks every request
+   * anyway, so hiding is for clarity, not for security.
+   */
+  can(role: Role): boolean {
+    const mine = this.role();
+    return mine !== null && ROLES.indexOf(mine) <= ROLES.indexOf(role);
+  }
+
+  /** Works in another organisation of the user, then reloads the page. */
+  chooseOrganisation(organisationId: string): void {
+    this.http.put('/api/me/organisation', { organisationId }).subscribe({
+      // A full reload: every page loads the data of the new organisation.
+      next: () => this.document.defaultView?.location.assign('/'),
+      error: () => this.check(),
+    });
+  }
 
   check(): void {
     this.http.get<Me>('/api/me').subscribe({

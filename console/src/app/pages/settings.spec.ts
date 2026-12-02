@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { I18n } from '../i18n/i18n';
 import { ThemeService } from '../theme';
 import { SettingsPage } from './settings';
+import { signInAs } from '../auth.testing';
 
 const API = '/api/settings/llm-providers';
 
@@ -31,6 +32,7 @@ describe('SettingsPage', () => {
       imports: [SettingsPage],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
+    signInAs('OWNER');
     fixture = TestBed.createComponent(SettingsPage);
     http = TestBed.inject(HttpTestingController);
     element = fixture.nativeElement as HTMLElement;
@@ -231,5 +233,16 @@ describe('SettingsPage', () => {
 
     http.expectOne({ method: 'POST', url: `${API}/${other.id}/default` }).flush(other);
     await loaded([{ ...GROQ, isDefault: false }, { ...other, isDefault: true }]);
+  });
+
+  it('does not show nor load the providers for a role below admin', async () => {
+    await loaded();
+    signInAs('REVIEWER');
+    const other = TestBed.createComponent(SettingsPage);
+    await other.whenStable();
+
+    expect((other.nativeElement as HTMLElement).textContent).not.toContain('LLM providers');
+    expect((other.nativeElement as HTMLElement).textContent).toContain('Language');
+    http.expectNone(API);
   });
 });

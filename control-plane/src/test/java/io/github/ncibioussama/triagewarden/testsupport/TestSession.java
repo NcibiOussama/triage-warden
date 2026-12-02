@@ -35,6 +35,8 @@ public final class TestSession {
 
 	private final String base;
 
+	private String email;
+
 	private final CookieManager cookies = new CookieManager(new LocalhostCookieStore(), CookiePolicy.ACCEPT_ALL);
 
 	/**
@@ -94,15 +96,34 @@ public final class TestSession {
 		return new TestSession(port);
 	}
 
-	/** The usual test account, logged in once per application port. */
+	/**
+	 * The usual test account, logged in once per application port. It owns
+	 * the organisation "Test organisation", created on its first login.
+	 */
 	public static TestSession owner(int port) {
-		return OWNERS.computeIfAbsent("owner:" + port,
-				(key) -> login(port, TestInfra.OWNER_EMAIL, TestInfra.OWNER_PASSWORD));
+		return OWNERS.computeIfAbsent("owner:" + port, (key) -> {
+			TestSession session = login(port, TestInfra.OWNER_EMAIL, TestInfra.OWNER_PASSWORD);
+			session.ensureOrganisation("Test organisation");
+			return session;
+		});
+	}
+
+	/** Creates an organisation for this user if they have none yet. */
+	public void ensureOrganisation(String name) {
+		HttpResponse<String> me = send(request("/api/me").GET());
+		if (me.body().contains("\"organisation\":null")) {
+			HttpResponse<String> created = send(request("/api/organisations").header("Content-Type", "application/json")
+				.POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"" + name + "\"}")));
+			if (created.statusCode() != 201) {
+				throw new IllegalStateException("Could not create the organisation: HTTP " + created.statusCode());
+			}
+		}
 	}
 
 	/** Logs in through the Keycloak login form. */
 	public static TestSession login(int port, String email, String password) {
 		TestSession session = new TestSession(port);
+		session.email = email;
 		HttpResponse<String> start = session.send(session.request("/oauth2/authorization/keycloak").GET());
 		HttpResponse<String> page = session.get(session.location(start));
 		Matcher form = LOGIN_FORM.matcher(page.body());
@@ -126,6 +147,11 @@ public final class TestSession {
 		// The first API call sets the CSRF cookie.
 		session.send(session.request("/api/me").GET());
 		return session;
+	}
+
+	/** The email this browser logged in with; null if it did not. */
+	public String email() {
+		return email;
 	}
 
 	public HttpRequest.Builder request(String path) {
