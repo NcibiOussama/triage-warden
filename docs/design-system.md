@@ -27,6 +27,7 @@ dark value.
 | `--tw-brand` | `#0b1220` | `#f1f5f9` | Main button, selected item (ink) |
 | `--tw-brand-soft` | `#e2e8f0` | `#24314d` | Background of the selected item |
 | `--tw-accent` | `#f59e0b` | `#f59e0b` | Decoration only (amber) |
+| `--tw-accent-text` | `#b45309` | `#fbbf24` | Amber for small text (4.5:1 on the surface) |
 | `--tw-bg` | `#f8fafc` | `#0b1120` | Page background |
 | `--tw-surface` | `#ffffff` | `#111a2e` | Cards, side bar, inputs |
 | `--tw-surface-2` | `#f1f5f9` | `#18233b` | Table headers, hover, notes |
@@ -100,7 +101,8 @@ readers work without extra code.
 | Role-aware actions | `AuthService.can(role)` | A button the role may not use is not shown at all (not shown disabled). The server checks every request anyway. |
 | Invitation link | `.copy` on the Organisation page | A read-only monospace input with a Copy button, shown once, with a warning that it will not be shown again. |
 | User block | `.user` in the side bar | Under the navigation: the organisation (amber-brand text, or a select when the user has several), name, email (muted, cut with an ellipsis) and a small ghost "Sign out" button. On a narrow screen it becomes a row. |
-| Flow diagram | `<app-flow-diagram>` | A workflow as a column of steps with side paths. Owner styles: client (surface), platform (surface 2), agent (brand soft), outside service (dashed), sandbox (brand soft, dashed), human decision (amber border). Always next to the same steps as text. |
+| Tabs | `role="tablist"` with `.tab` buttons (How it works) | Underline tabs: muted text, the open tab in full text colour with a 2px amber line. One tab in the Tab order; arrow keys, Home and End move and open. The address keeps the open tab. A small dot gives the status (full green: available, hollow: planned), also said in hidden text. Scrolls sideways on a narrow screen. |
+| Flow diagram | `<app-flow-diagram>` | Style taken from diagram-design (github.com/cathrynlavery/diagram-design, MIT): 4px grid, 1px hairline strokes, radius 6, no shadow. Each step box has a mono eyebrow (`01 · PLATFORM (SPRING)`), a name and a short detail. Steps outside the platform (outside service, sandbox) are dashed. Exactly one amber step per diagram: the one that keeps the workflow safe. Side paths on the right, dashed (red eyebrow for a refusal). Always next to the same steps as text. |
 
 ## Layout
 
