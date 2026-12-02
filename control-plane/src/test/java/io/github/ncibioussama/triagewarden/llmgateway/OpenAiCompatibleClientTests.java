@@ -25,12 +25,35 @@ class OpenAiCompatibleClientTests {
 	void sendsThePromptAndTheKeyAndReadsTheAnswer() throws Exception {
 		try (var provider = new StubProvider("/v1/chat/completions", 200, ANSWER)) {
 			String text = client.complete(provider.access(LlmProviderKind.OPENAI_COMPATIBLE, "/v1", "key-123"),
-					"be brief", "what is 2+2?", 256);
+					"be brief", "what is 2+2?", 256).text();
 
 			assertThat(text).isEqualTo("the answer");
 			assertThat(provider.seen.get("header:authorization")).isEqualTo("Bearer key-123");
 			assertThat(provider.seen.get("body")).contains("\"model\":\"test-model\"", "\"max_tokens\":256",
 					"\"role\":\"system\"", "be brief", "\"role\":\"user\"", "what is 2+2?");
+		}
+	}
+
+	@Test
+	void readsTheTokenCountsOfTheProvider() throws Exception {
+		String answer = "{\"choices\":[{\"message\":{\"content\":\"the answer\"}}],"
+				+ "\"usage\":{\"prompt_tokens\":42,\"completion_tokens\":7}}";
+		try (var provider = new StubProvider("/v1/chat/completions", 200, answer)) {
+			Completion completion = client.complete(provider.access(LlmProviderKind.OPENAI_COMPATIBLE, "/v1", "k"),
+					"s", "u", 16);
+
+			assertThat(completion).isEqualTo(new Completion("the answer", 42, 7, false));
+		}
+	}
+
+	@Test
+	void estimatesTheTokensWhenTheProviderSendsNone() throws Exception {
+		try (var provider = new StubProvider("/v1/chat/completions", 200, ANSWER)) {
+			Completion completion = client.complete(provider.access(LlmProviderKind.OPENAI_COMPATIBLE, "/v1", "k"),
+					"12345678", "1234", 16);
+
+			// 12 characters of prompt, 10 of answer ("the answer"): about 4 per token.
+			assertThat(completion).isEqualTo(new Completion("the answer", 3, 3, true));
 		}
 	}
 

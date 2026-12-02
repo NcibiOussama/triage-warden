@@ -17,6 +17,9 @@ const ACME = {
   triages: 7,
   llmCalls30Days: 12,
   lastActivity: '2026-12-02T09:00:00Z',
+  tokensThisMonth: 1500,
+  monthlyTokenLimit: 2000000,
+  ownLimit: false,
 };
 
 describe('PlatformPage', () => {
@@ -82,6 +85,42 @@ describe('PlatformPage', () => {
 
     expect(element.querySelector('tbody tr')!.textContent).toContain('Suspended');
     expect(button('Resume')).toBeTruthy();
+  });
+
+  it('shows the tokens of the month and changes the limit', async () => {
+    await loaded();
+    const row = () => element.querySelector('tbody tr')!.textContent!;
+    expect(row()).toContain('1,500');
+    expect(row()).toContain('2,000,000');
+    expect(row()).toContain('default');
+
+    button('Change').click();
+    await fixture.whenStable();
+    const input = element.querySelector<HTMLInputElement>('.limit input')!;
+    input.value = '500000';
+    input.dispatchEvent(new Event('input'));
+    element.querySelector('.limit')!.dispatchEvent(new Event('submit'));
+    const put = http.expectOne('/api/platform/organisations/o1/limit');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ monthlyTokens: 500000 });
+    put.flush({});
+    await loaded([{ ...ACME, monthlyTokenLimit: 500000, ownLimit: true }]);
+
+    expect(row()).toContain('500,000');
+    expect(row()).not.toContain('default');
+  });
+
+  it('refuses a limit that is not a whole number, without calling the server', async () => {
+    await loaded();
+    button('Change').click();
+    await fixture.whenStable();
+    const input = element.querySelector<HTMLInputElement>('.limit input')!;
+    input.value = '-3';
+    input.dispatchEvent(new Event('input'));
+    element.querySelector('.limit')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('whole number');
   });
 
   it('says so when the data cannot be loaded', async () => {

@@ -80,6 +80,10 @@ class TriageService {
 	private TriageView run(FindingSnapshot finding, String language) {
 		UUID findingId = finding.id();
 		LlmProviderAccess provider = defaultProvider();
+		// A quick refusal with a clear message; the gateway checks each call again.
+		if (gateway.tokensLeftThisMonth() <= 0) {
+			throw new TriageException(HttpStatus.TOO_MANY_REQUESTS, "budget_exceeded");
+		}
 
 		TriageAnswer answer;
 		try {
