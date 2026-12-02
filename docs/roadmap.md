@@ -125,10 +125,13 @@ fee. This is a business decision, see "Decisions still open".
 
 | # | Item | Done when |
 |---|---|---|
-| D1 | **Choose the models by measurement.** Run the evaluation on Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5, then route: a cheap model first, a strong one only when needed. | We know the accuracy and the cost per finding of each choice, and the default routing is based on it. |
+| D1a | **Confirm or reject each verdict** (was D4). A reviewer accepts or overrides a verdict; the decision is stored, audited, and never used for another organisation. | Each organisation sees, per model, how often its verdicts were confirmed on its own findings. |
+| D1b | **Benchmark and "top 5".** A fixed set of findings with known answers (more than today's 54 OWASP Benchmark cases in Java: more languages, rules and the injection cases), run on every candidate model, again on a schedule since models change. Measured per model: correct verdicts, **missed real vulnerabilities** (the worst error, with a hard limit), undecided rate, injection cases resisted, valid answers, cost and time per triage. | A platform table ranks the top 5 models with these numbers; the nightly pipeline keeps it current. |
+| D1c | **Model levels and qualification.** When a client adds a key, a short qualification run (about 20 benchmark findings, a few cents, on their exact endpoint and model) decides its level: **Recommended** (top scores, safety passed), **Allowed with warning** (below the bar or not measured: an admin must confirm, verdicts are labelled "unverified model"), **Blocked** (fooled by injection or too many invalid answers). | A client can still use the provider their rules require, but never an unsafe model, and always sees the numbers. |
+| D1d | **Route by measurement.** Run the evaluation on Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5, then route: a cheap model first, a strong one only when needed. | We know the accuracy and the cost per finding of each choice, and the default routing is based on it. |
 | D2 | **RAG: code index.** Code cut into methods and classes, a symbol table (definitions and callers), text search, and embeddings from a small model running in our own service. One index per project. | The context builder can add the helper class from another file. |
 | D3 | **Agentic RAG: investigation.** Read-only tools (`find_definition`, `find_callers`, `read_file`, `search_code`) through a tool gateway in Spring with policy, step limits and audit. | The "needs review" findings that depend on other files get a verdict with the files as proof. Measured against step 7. |
-| D4 | **Human review.** A reviewer accepts or overrides each verdict. The decisions of an organisation help its own later triages, never another organisation's. | Overridden verdicts are counted and visible in the evaluation of each organisation. |
+| D4 | **Learning from reviews.** The confirmed and rejected verdicts of an organisation (D1a) help its own later triages, never another organisation's. | Overridden verdicts make later triages of the same organisation better, measured. |
 | D5 | **Agentic AI: fixes.** A patch written and tested in a sandbox, a second scan, human approval, then a pull request opened by Spring. | A confirmed finding can become a tested pull request after one approval. |
 | D6 | **Prompt-injection tests in the pipeline.** A larger set of trick cases, replayed on every change of a prompt. | A prompt change that weakens the defence fails the pipeline. |
 
@@ -159,11 +162,14 @@ fee. This is a business decision, see "Decisions still open".
    authorisation and isolation tests) built at the same time.
 2. **C1 and C2** (meter and limits) before anyone outside can sign up, so a
    trial cannot cost us more than planned.
-3. **B1 to B4** so clients can bring code without any scanner of their own,
+3. **D1a to D1c** (model quality): verdict review, benchmark and top 5, then
+   levels and qualification of client keys. After C1, so the benchmark and
+   qualification runs are metered from the first day.
+4. **B1 to B4** so clients can bring code without any scanner of their own,
    then **B7 and B8** (theme scans and DAST reports).
-4. **D1**, then the rest of **Phase C**.
-5. **D2 and D3**, the main value of the product.
-6. **Phase F** before the first paying client; **Phase E** and **D5** as
+5. **D1d**, then the rest of **Phase C**.
+6. **D2 and D3**, the main value of the product.
+7. **Phase F** before the first paying client; **Phase E** and **D5** as
    clients ask.
 
 The nightly tests of Phase Q (Q5 to Q8, and Q10 with a real model) start as
