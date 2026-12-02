@@ -57,12 +57,21 @@ class TriageService {
 	TriageView triage(UUID findingId, String language) {
 		FindingSnapshot finding = findings.find(findingId)
 			.orElseThrow(() -> new TriageException(HttpStatus.NOT_FOUND, "not_found"));
+		return triage(finding, language, null);
+	}
+
+	/**
+	 * The same path with a chosen provider instead of the default one: used by
+	 * the benchmark, so it measures exactly what clients get.
+	 */
+	TriageView triage(FindingSnapshot finding, String language, LlmProviderAccess chosen) {
+		UUID findingId = finding.id();
 		String location = finding.filePath() == null ? "?"
 				: finding.filePath() + (finding.startLine() == null ? "" : ":" + finding.startLine());
 		activity.record(finding.scanId(), findingId, Level.INFO, "triage.started",
 				java.util.Map.of("rule", finding.ruleId(), "location", location));
 		try {
-			TriageView view = run(finding, language);
+			TriageView view = run(finding, language, chosen);
 			activity.record(finding.scanId(), findingId, Level.SUCCESS, "triage.verdict",
 					java.util.Map.of("verdict", view.verdict().name(), "confidence", view.confidence()));
 			audit.record("triage.done", finding.ruleId(), java.util.Map.of("location", location, "verdict",
@@ -77,9 +86,9 @@ class TriageService {
 		}
 	}
 
-	private TriageView run(FindingSnapshot finding, String language) {
+	private TriageView run(FindingSnapshot finding, String language, LlmProviderAccess chosen) {
 		UUID findingId = finding.id();
-		LlmProviderAccess provider = defaultProvider();
+		LlmProviderAccess provider = chosen != null ? chosen : defaultProvider();
 		// A quick refusal with a clear message; the gateway checks each call again.
 		if (gateway.tokensLeftThisMonth() <= 0) {
 			throw new TriageException(HttpStatus.TOO_MANY_REQUESTS, "budget_exceeded");

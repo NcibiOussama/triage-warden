@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -126,6 +127,27 @@ class ScanService implements Findings {
 					finding.getSeverity(), finding.getFilePath(), finding.getStartLine(), finding.getEndLine(),
 					finding.getSnippet(), source);
 		});
+	}
+
+	@Override
+	@Transactional
+	public UUID importReport(String name, InputStream sarif, InputStream sourceZip) {
+		return importSarif(name, sarif, sourceZip).id();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<FindingSnapshot> ofReport(UUID scanId) {
+		return findings.findByScanIdOrderBySeverityRankAscFilePathAscStartLineAscIdAsc(scanId, Pageable.unpaged())
+			.stream()
+			.map((finding) -> find(finding.getId()).orElseThrow())
+			.toList();
+	}
+
+	@Override
+	@Transactional
+	public void deleteReport(UUID scanId) {
+		delete(scanId);
 	}
 
 	@Transactional

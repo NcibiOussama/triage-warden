@@ -43,6 +43,9 @@ describe('SettingsPage', () => {
     for (const request of http.match('/api/reviews/accuracy')) {
       request.flush([]);
     }
+    for (const request of http.match('/api/benchmark/top')) {
+      request.flush([]);
+    }
     http.verify();
   });
 

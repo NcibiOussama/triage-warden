@@ -39,7 +39,13 @@ describe('PlatformPage', () => {
     element = fixture.nativeElement as HTMLElement;
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // The benchmark section asks for its data once it is drawn.
+    for (const request of http.match('/api/platform/benchmark')) {
+      request.flush({ organisationId: 'p', set: { total: 0, byLanguage: {}, injection: 0 }, models: [], runs: [] });
+    }
+    http.verify();
+  });
 
   async function loaded(organisations: unknown[] = [ACME]): Promise<void> {
     http.expectOne('/api/platform/organisations').flush(organisations);

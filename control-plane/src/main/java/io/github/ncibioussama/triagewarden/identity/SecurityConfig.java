@@ -88,7 +88,7 @@ class SecurityConfig {
 			.requestMatchers(internal)
 			.permitAll()
 			// Any logged-in user, even without an organisation yet.
-			.requestMatchers(HttpMethod.GET, "/api/me", "/api/status")
+			.requestMatchers(HttpMethod.GET, "/api/me", "/api/status", "/api/benchmark/top")
 			.authenticated()
 			.requestMatchers(HttpMethod.PUT, "/api/me/organisation")
 			.authenticated()
