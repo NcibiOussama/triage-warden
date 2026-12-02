@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 
+import { AuthService } from '../auth';
 import { MessageKey, en } from '../i18n/en';
 import { I18n, LANGUAGES, Lang } from '../i18n/i18n';
 import { THEMES, Theme, ThemeService } from '../theme';
@@ -77,8 +78,13 @@ export class SettingsPage {
   protected readonly listError = signal<MessageKey | null>(null);
   protected readonly confirmingDelete = signal<string | null>(null);
 
+  /** The LLM providers are for admins and owners only. */
+  protected readonly isAdmin = inject(AuthService).can('ADMIN');
+
   constructor() {
-    this.reload();
+    if (this.isAdmin) {
+      this.reload();
+    }
   }
 
   protected setLanguage(value: string): void {

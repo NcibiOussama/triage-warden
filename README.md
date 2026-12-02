@@ -63,9 +63,12 @@ API keys are encrypted in the database (AES-256-GCM) with the key from
 address must be HTTPS and public: this stops the server from being used to
 call its own internal network.
 
-Every page and API needs a login. There are no organisations yet, so every
-account sees the same data: keep the stack on your own machine (it only
-listens on `127.0.0.1`).
+Every page and API needs a login. On the first login you create an
+organisation and become its owner; you invite colleagues from the
+**Organisation** page with a link and choose their role (owner, admin,
+reviewer, viewer). Reports and providers are not yet separated per
+organisation, so keep the stack on your own machine (it only listens on
+`127.0.0.1`).
 
 ## Triage
 

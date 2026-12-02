@@ -19,9 +19,17 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/how-it-works').then((m) => m.HowItWorksPage),
   },
   {
+    path: 'organisation',
+    data: { titleKey: 'nav.organisation' },
+    loadComponent: () => import('./pages/organisation').then((m) => m.OrganisationPage),
+  },
+  {
     path: 'settings',
     data: { titleKey: 'nav.settings' },
     loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage),
   },
+  // An invitation link. The shell shows the invitation page itself, outside
+  // the pages; this route only keeps the address from being redirected.
+  { path: 'invite', children: [] },
   { path: '**', redirectTo: '' },
 ];

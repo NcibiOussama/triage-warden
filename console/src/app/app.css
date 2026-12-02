@@ -108,6 +108,17 @@ nav a.active:focus-visible {
   min-width: 0;
 }
 
+.user__org {
+  font-size: var(--tw-text-sm);
+  font-weight: 600;
+  color: var(--tw-brand-text);
+}
+
+.org-switch {
+  min-height: 2rem;
+  font-size: var(--tw-text-sm);
+}
+
 .user__name,
 .user__email {
   overflow: hidden;

@@ -37,7 +37,14 @@ describe('App shell', () => {
     await fixture.whenStable();
   }
 
-  const ADA = { username: 'ada@example.test', name: 'Ada Lovelace', email: 'ada@example.test' };
+  const ACME = { id: 'org-1', name: 'Acme', role: 'OWNER' };
+  const ADA = {
+    username: 'ada@example.test',
+    name: 'Ada Lovelace',
+    email: 'ada@example.test',
+    organisation: ACME,
+    organisations: [ACME],
+  };
 
   function navigation(): (string | undefined)[] {
     return Array.from(element.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
@@ -67,10 +74,23 @@ describe('App shell', () => {
     expect(element.querySelector('.user button')?.textContent).toContain('Sign out');
   });
 
+  it('asks a user without an organisation to create one', async () => {
+    await loggedInAs({ ...ADA, organisation: null, organisations: [] });
+
+    expect(element.querySelector('nav')).toBeNull();
+    expect(element.querySelector('h1')?.textContent).toContain('Create your organisation');
+  });
+
+  it('shows the organisation in the side bar', async () => {
+    await loggedInAs(ADA);
+
+    expect(element.querySelector('.user__org')?.textContent).toContain('Acme');
+  });
+
   it('shows the brand and the navigation', async () => {
     await loggedInAs(ADA);
     expect(element.querySelector('.brand')?.textContent).toContain('Triage Warden');
-    expect(navigation()).toEqual(['Status', 'Findings', 'How it works', 'Settings']);
+    expect(navigation()).toEqual(['Status', 'Findings', 'How it works', 'Organisation', 'Settings']);
   });
 
   it('applies the remembered theme at start-up', async () => {
@@ -83,7 +103,7 @@ describe('App shell', () => {
     TestBed.inject(I18n).lang.set('fr');
     await fixture.whenStable();
 
-    expect(navigation()).toEqual(['État', 'Résultats', 'Fonctionnement', 'Paramètres']);
+    expect(navigation()).toEqual(['État', 'Résultats', 'Fonctionnement', 'Organisation', 'Paramètres']);
     expect(element.querySelector('.skip')?.textContent).toContain('Aller au contenu');
   });
 });

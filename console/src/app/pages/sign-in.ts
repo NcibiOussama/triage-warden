@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { AuthService } from '../auth';
@@ -29,6 +30,10 @@ import { Logo } from '../logo';
             {{ t('signIn.create') }}
           </a>
         </div>
+
+        @if (onInvitePage) {
+          <p class="tw-alert" role="status">{{ t('signIn.invitation') }}</p>
+        }
 
         <p class="note tw-muted">{{ t('signIn.note') }}</p>
 
@@ -125,4 +130,14 @@ export class SignInPage {
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly languages = LANGUAGES;
+  protected readonly onInvitePage = inject(DOCUMENT).location.pathname === '/invite';
+
+  constructor() {
+    if (this.onInvitePage) {
+      // Not signed in yet: the invitation secret leaves the address bar and the
+      // history. The person opens the link again after signing in.
+      const view = inject(DOCUMENT).defaultView;
+      view?.history.replaceState(null, '', view.location.pathname);
+    }
+  }
 }

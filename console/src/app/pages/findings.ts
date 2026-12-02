@@ -6,6 +6,7 @@ import { FileDrop } from '../ui/file-drop';
 import { ActivityLog } from './activity-log';
 
 import { MessageKey, en } from '../i18n/en';
+import { AuthService } from '../auth';
 import { I18n } from '../i18n/i18n';
 
 type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
@@ -85,6 +86,9 @@ const SEVERITIES: readonly { severity: Severity; label: MessageKey; badge: strin
 })
 export class FindingsPage {
   private readonly http = inject(HttpClient);
+  /** Viewers read; reviewers and up import, triage and delete. */
+  private readonly auth = inject(AuthService);
+  protected readonly canReview = computed(() => this.auth.can('REVIEWER'));
   private readonly i18n = inject(I18n);
 
   protected readonly t = this.i18n.t;
