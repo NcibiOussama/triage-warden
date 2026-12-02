@@ -16,12 +16,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
+
+import io.github.ncibioussama.triagewarden.testsupport.PlatformTest;
+import io.github.ncibioussama.triagewarden.testsupport.TestSession;
 
 import io.github.ncibioussama.triagewarden.agentruntime.AgentRuntime;
 import io.github.ncibioussama.triagewarden.agentruntime.AgentRuntimeHealth;
@@ -32,8 +34,8 @@ import io.github.ncibioussama.triagewarden.agentruntime.AgentRuntimeHealth;
  * uses the session token to call the LLM gateway, as the real one does. The
  * provider is a local server.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-		properties = "triagewarden.llm.allowed-insecure-hosts=127.0.0.1")
+@PlatformTest
+@TestPropertySource(properties = "triagewarden.llm.allowed-insecure-hosts=127.0.0.1")
 class TriageApiTests {
 
 	private static final String KEY = "gsk_made_up_key_for_the_triage_test"; // gitleaks:allow
@@ -113,10 +115,9 @@ class TriageApiTests {
 		String boundary = "----test";
 		String body = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"r.sarif\"\r\n"
 				+ "Content-Type: application/octet-stream\r\n\r\n" + sarif + "\r\n--" + boundary + "--\r\n";
-		HttpResponse<String> created = HTTP.send(HttpRequest.newBuilder(uri("/api/scans"))
+		HttpResponse<String> created = session().send(session().request("/api/scans")
 			.header("Content-Type", "multipart/form-data; boundary=" + boundary)
-			.POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
-			.build(), HttpResponse.BodyHandlers.ofString());
+			.POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)));
 		scanId = id(created.body());
 		findingId = id(send("GET", "/api/scans/" + scanId + "/findings", null).body());
 	}
@@ -159,7 +160,7 @@ class TriageApiTests {
 				"artifactLocation":{"uri":"src/Repo.java"},"region":{"startLine":3,"endLine":4}}}]}]}]}""";
 		String file = "class Repo {\n  void find(String name) {\n    String sql = base\n        + name;\n  }\n}\n";
 		String scan = id(io.github.ncibioussama.triagewarden.testsupport.Uploads
-			.upload(port, "with-source.sarif", sarif,
+			.upload(session(), "with-source.sarif", sarif,
 					io.github.ncibioussama.triagewarden.testsupport.Uploads.zip(java.util.Map.of("app/src/Repo.java", file)))
 			.body());
 		String withSource = id(send("GET", "/api/scans/" + scan + "/findings", null).body());
@@ -382,17 +383,20 @@ class TriageApiTests {
 	}
 
 	private HttpResponse<String> send(String method, String path, String json) throws IOException, InterruptedException {
-		HttpRequest.Builder request = HttpRequest.newBuilder(uri(path))
+		HttpRequest.Builder request = session().request(path)
 			.method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
 		if (json != null) {
 			request.header("Content-Type", "application/json");
 		}
-		return HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
+		return session().send(request);
 	}
 
-	private URI uri(String path) {
-		return URI.create("http://127.0.0.1:" + port + path);
+	/** Logged in through Keycloak as the usual test account. */
+	private TestSession session() {
+		return TestSession.owner(port);
 	}
+
+
 
 	/** A local server that plays an OpenAI-compatible provider. */
 	static class LocalProvider implements AutoCloseable {

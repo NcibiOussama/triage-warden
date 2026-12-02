@@ -7,6 +7,13 @@ export const fr: Record<MessageKey, string> = {
   'nav.status': 'État',
   'nav.findings': 'Résultats',
   'nav.howItWorks': 'Fonctionnement',
+  'auth.checking': 'Vérification de votre session.',
+  'auth.signOut': 'Se déconnecter',
+  'signIn.title': 'Connexion',
+  'signIn.subtitle': 'Triez les résultats de vos scanners de sécurité, avec le code comme preuve.',
+  'signIn.button': 'Se connecter',
+  'signIn.create': 'Créer un compte',
+  'signIn.note': 'Vous vous connectez sur notre serveur de connexion. Votre mot de passe ne passe jamais par cette page.',
   'nav.settings': 'Paramètres',
 
   'status.title': 'État de la plateforme',

@@ -3,8 +3,6 @@ package io.github.ncibioussama.triagewarden.settings;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.regex.Matcher;
@@ -14,14 +12,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
+import io.github.ncibioussama.triagewarden.testsupport.PlatformTest;
+import io.github.ncibioussama.triagewarden.testsupport.TestSession;
+
 /** Tests the settings API through real HTTP calls, as the console uses it. */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@PlatformTest
 class LlmProviderApiTests {
 
 	/** A made-up key, not a real secret. The comment tells the secret scanner so. */
@@ -46,7 +45,11 @@ class LlmProviderApiTests {
 	@Autowired
 	private SecretCipher cipher;
 
-	private final HttpClient http = HttpClient.newHttpClient();
+
+	/** Logged in through Keycloak as the usual test account. */
+	private TestSession session() {
+		return TestSession.owner(port);
+	}
 
 	@BeforeEach
 	void emptyTheTable() {
@@ -213,11 +216,8 @@ class LlmProviderApiTests {
 	private HttpResponse<String> send(String method, String path, String json) throws IOException, InterruptedException {
 		HttpRequest.BodyPublisher body = json == null ? HttpRequest.BodyPublishers.noBody()
 				: HttpRequest.BodyPublishers.ofString(json);
-		HttpRequest request = HttpRequest
-			.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/settings/llm-providers" + path))
+		return session().send(session().request("/api/settings/llm-providers" + path)
 			.header("Content-Type", "application/json")
-			.method(method, body)
-			.build();
-		return http.send(request, HttpResponse.BodyHandlers.ofString());
+			.method(method, body));
 	}
 }

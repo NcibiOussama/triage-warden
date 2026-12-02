@@ -28,9 +28,9 @@ The first time, create the local secrets file. Git ignores it.
 cp .env.example .env
 ```
 
-Open `.env` and replace the two `change-me` values, as the comments in the
-file explain (`openssl rand -hex 24` for the database password and
-`openssl rand -base64 32` for the encryption key).
+Open `.env` and replace every `change-me` value, as the comments in the
+file explain (`openssl rand -hex 24` for passwords and the login client
+secret, `openssl rand -base64 32` for the encryption key).
 
 Then start everything:
 
@@ -38,9 +38,16 @@ Then start everything:
 docker compose up --build --wait
 ```
 
-Open http://localhost:4200. The first page shows whether the console, the
-control plane and the agent runtime are up. Stop everything with
-`docker compose down`.
+Create a local account (email `dev@triage-warden.test`, password
+`TRIAGEWARDEN_DEV_USER_PASSWORD` from `.env`):
+
+```bash
+sh scripts/create-dev-user.sh
+```
+
+Open http://localhost:4200 and sign in, or create another account with
+"Create an account". The login pages come from Keycloak, served under
+`/auth` on the same address. Stop everything with `docker compose down`.
 
 ## Settings
 
@@ -56,8 +63,9 @@ API keys are encrypted in the database (AES-256-GCM) with the key from
 address must be HTTPS and public: this stops the server from being used to
 call its own internal network.
 
-There is no login yet. Anyone who can open the console can change the
-settings, so keep it on your own machine: it only listens on `127.0.0.1`.
+Every page and API needs a login. There are no organisations yet, so every
+account sees the same data: keep the stack on your own machine (it only
+listens on `127.0.0.1`).
 
 ## Triage
 

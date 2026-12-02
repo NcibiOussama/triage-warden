@@ -95,6 +95,8 @@ readers work without extra code.
 | Alert | `tw-alert`, plus `--warning`, `--danger` | Errors use `role="alert"` and sit next to what caused them. |
 | File drop | `<app-file-drop>` (`console/src/app/ui/file-drop.ts`) | Every file input. A dashed zone to drop a file or click to choose one; the real input stays in the page for the keyboard. Shows the name and size once chosen, with Remove. Checks the extension of a dropped file. |
 | Activity log | `<app-activity-log>` | The live log of a report, like a terminal: time, a mark (› step, └ sub-step, ✓ success, ✕ error) and a sentence. Monospace on `--tw-surface-2`. Values from outside are plain text. |
+| Sign-in page | `<app-sign-in>` (`pages/sign-in.ts`) | Shown instead of the shell when nobody is logged in. One centred panel: logo, title, one sentence, "Sign in" (primary) and "Create an account" (ghost) as links to the login server, a note that the password never passes through the page, and the language buttons. No password field in our pages. |
+| User block | `.user` in the side bar | Under the navigation: name, email (muted, cut with an ellipsis) and a small ghost "Sign out" button. On a narrow screen it becomes a row. |
 | Flow diagram | `<app-flow-diagram>` | A workflow as a column of steps with side paths. Owner styles: client (surface), platform (surface 2), agent (brand soft), outside service (dashed), sandbox (brand soft, dashed), human decision (amber border). Always next to the same steps as text. |
 
 ## Layout

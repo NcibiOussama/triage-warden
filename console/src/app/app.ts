@@ -9,9 +9,11 @@ import {
   RouterOutlet,
 } from '@angular/router';
 
+import { AuthService } from './auth';
 import { MessageKey } from './i18n/en';
 import { I18n } from './i18n/i18n';
 import { Logo } from './logo';
+import { SignInPage } from './pages/sign-in';
 import { ThemeService } from './theme';
 
 interface NavLink {
@@ -20,15 +22,19 @@ interface NavLink {
   exact: boolean;
 }
 
-/** The frame around every page: brand and navigation. */
+/**
+ * The frame around every page: brand, navigation and who is logged in.
+ * A visitor who is not logged in sees only the sign-in page.
+ */
 @Component({
-  imports: [Logo, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [Logo, RouterLink, RouterLinkActive, RouterOutlet, SignInPage],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
 export class App {
   protected readonly t = inject(I18n).t;
+  protected readonly auth = inject(AuthService);
 
   protected readonly links: NavLink[] = [
     { path: '/', label: 'nav.status', exact: true },
@@ -47,6 +53,7 @@ export class App {
   constructor() {
     // Creating the service applies the remembered theme at start-up.
     inject(ThemeService);
+    this.auth.check();
 
     const router = inject(Router);
     const title = inject(Title);
@@ -57,7 +64,8 @@ export class App {
     });
     // Runs again when the page or the language changes.
     effect(() => {
-      const key = this.pageTitle();
+      // A visitor who is not logged in sees only the sign-in page.
+      const key = this.auth.state() === 'signed-out' ? 'signIn.title' : this.pageTitle();
       title.setTitle(key ? `${this.t(key)} · Triage Warden` : 'Triage Warden');
     });
   }

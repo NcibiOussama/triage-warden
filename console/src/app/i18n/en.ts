@@ -9,6 +9,13 @@ export const en = {
   'nav.status': 'Status',
   'nav.findings': 'Findings',
   'nav.howItWorks': 'How it works',
+  'auth.checking': 'Checking your session.',
+  'auth.signOut': 'Sign out',
+  'signIn.title': 'Sign in',
+  'signIn.subtitle': 'Triage the findings of your security scanners, with the code as proof.',
+  'signIn.button': 'Sign in',
+  'signIn.create': 'Create an account',
+  'signIn.note': 'You sign in on our login server. Your password never passes through this page.',
   'nav.settings': 'Settings',
 
   'status.title': 'Platform status',
