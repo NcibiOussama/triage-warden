@@ -42,6 +42,13 @@ class ScanService implements Findings {
 
 	private final AuditLog audit;
 
+	private ProjectService projects;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void setProjects(ProjectService projects) {
+		this.projects = projects;
+	}
+
 	ScanService(ScanRepository scans, FindingRepository findings, SarifParser parser, SourceFileRepository sources,
 			SourceArchive archive, ActivityLog activity, AuditLog audit) {
 		this.audit = audit;
@@ -58,8 +65,18 @@ class ScanService implements Findings {
 	 * @param sourceZip the source code of the scanned project as a zip, or null
 	 */
 	ScanView importSarif(String fileName, InputStream content, InputStream sourceZip) {
+		return importSarif(null, fileName, content, sourceZip);
+	}
+
+	/**
+	 * @param projectId the project of the report; null: the first project of
+	 * the organisation, made if there is none
+	 */
+	@Transactional
+	ScanView importSarif(UUID projectId, String fileName, InputStream content, InputStream sourceZip) {
+		UUID project = projects.forImport(projectId);
 		SarifParser.ParsedScan parsed = parser.parse(content);
-		Scan scan = new Scan(UUID.randomUUID(), cleanName(fileName), parsed.tool(), Instant.now());
+		Scan scan = new Scan(UUID.randomUUID(), project, cleanName(fileName), parsed.tool(), Instant.now());
 		List<Finding> rows = new ArrayList<>(parsed.findings().size());
 		Set<String> paths = new HashSet<>();
 		for (SarifParser.ParsedFinding finding : parsed.findings()) {
@@ -97,6 +114,12 @@ class ScanService implements Findings {
 	@Transactional(readOnly = true)
 	List<ScanView> list() {
 		return scans.findAllByOrderByImportedAtDesc().stream().map(ScanView::of).toList();
+	}
+
+	@Transactional(readOnly = true)
+	List<ScanView> list(UUID projectId) {
+		return projectId == null ? list()
+				: scans.findAllByProjectIdOrderByImportedAtDesc(projectId).stream().map(ScanView::of).toList();
 	}
 
 	@Transactional(readOnly = true)

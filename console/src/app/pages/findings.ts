@@ -137,7 +137,20 @@ export class FindingsPage {
     return page ? Math.max(1, Math.ceil(page.total / page.size)) : 1;
   });
 
+  /** The projects of the organisation, and the chosen one ('' = all projects). */
+  protected readonly projects = signal<{ id: string; name: string }[]>([]);
+  protected readonly projectId = signal('');
+
+  protected chooseProject(id: string): void {
+    this.projectId.set(id);
+    this.loadScans(null);
+  }
+
   constructor() {
+    this.http.get<{ id: string; name: string }[]>('/api/projects').subscribe({
+      next: (projects) => this.projects.set(projects),
+      error: () => this.projects.set([]),
+    });
     this.loadScans(null);
   }
 
@@ -261,6 +274,9 @@ export class FindingsPage {
     }
     const body = new FormData();
     body.append('file', file, file.name);
+    if (this.projectId()) {
+      body.append('project', this.projectId());
+    }
     const source = this.source();
     if (source) {
       if (source.size > MAX_SOURCE_BYTES) {
@@ -313,7 +329,8 @@ export class FindingsPage {
 
   /** Loads the reports, then shows the wanted one, or the newest. */
   private loadScans(selectId: string | null): void {
-    this.http.get<Scan[]>(API).subscribe({
+    const project = this.projectId();
+    this.http.get<Scan[]>(project ? `${API}?project=${encodeURIComponent(project)}` : API).subscribe({
       next: (scans) => {
         this.scans.set(scans);
         const wanted = scans.find((scan) => scan.id === selectId) ?? scans[0] ?? null;

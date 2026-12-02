@@ -14,6 +14,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/findings').then((m) => m.FindingsPage),
   },
   {
+    path: 'projects',
+    data: { titleKey: 'nav.projects' },
+    loadComponent: () => import('./pages/projects').then((m) => m.ProjectsPage),
+  },
+  {
     path: 'how-it-works',
     data: { titleKey: 'nav.howItWorks' },
     loadComponent: () => import('./pages/how-it-works').then((m) => m.HowItWorksPage),

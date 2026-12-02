@@ -177,18 +177,26 @@ class IsolationTests {
 	}
 
 	@Test
-	void asBARowCannotBeWrittenForA() {
+	void asBARowCannotBeWrittenForA() throws SQLException {
+		UUID projectA;
+		try (Connection owner = ownerConnection(); Statement statement = owner.createStatement();
+				ResultSet result = statement.executeQuery("select project_id from scan where id = '" + scanA + "'")) {
+			result.next();
+			projectA = result.getObject(1, UUID.class);
+		}
 		try (OrganisationContext.Scope scope = OrganisationContext.enter(organisationB)) {
 			assertThatThrownBy(() -> jdbc.update(
 					"insert into scan (id, name, tool, imported_at, critical_count, high_count, medium_count, "
-							+ "low_count, organisation_id) values (?, 'x', 't', now(), 0, 0, 0, 0, ?)",
-					UUID.randomUUID(), organisationA))
+							+ "low_count, organisation_id, project_id) values (?, 'x', 't', now(), 0, 0, 0, 0, ?, ?)",
+					UUID.randomUUID(), organisationA, projectA))
 				.isInstanceOf(DataAccessException.class)
 				.rootCause().hasMessageContaining("row-level security");
-			// B's own row, written without an organisation: PostgreSQL fills in B...
+			// B's own rows, written without an organisation: PostgreSQL fills in B...
+			UUID projectB = UUID.randomUUID();
+			jdbc.update("insert into project (id, name, created_at) values (?, 'B project', now())", projectB);
 			UUID scanB = UUID.randomUUID();
 			jdbc.update("insert into scan (id, name, tool, imported_at, critical_count, high_count, medium_count, "
-					+ "low_count) values (?, 'b', 't', now(), 0, 0, 0, 0)", scanB);
+					+ "low_count, project_id) values (?, 'b', 't', now(), 0, 0, 0, 0, ?)", scanB, projectB);
 			assertThat(jdbc.queryForObject("select organisation_id from scan where id = ?", UUID.class, scanB))
 				.isEqualTo(organisationB);
 			// ...and refuses to hand it over to A.

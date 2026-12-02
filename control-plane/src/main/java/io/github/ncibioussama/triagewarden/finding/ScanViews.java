@@ -4,12 +4,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-record ScanView(UUID id, String name, String tool, Instant importedAt, int critical, int high, int medium, int low,
-		int total, int sourceFiles) {
+record ScanView(UUID id, UUID projectId, String name, String tool, Instant importedAt, int critical, int high,
+		int medium, int low, int total, int sourceFiles) {
 
 	static ScanView of(Scan scan) {
 		int total = scan.getCriticalCount() + scan.getHighCount() + scan.getMediumCount() + scan.getLowCount();
-		return new ScanView(scan.getId(), scan.getName(), scan.getTool(), scan.getImportedAt(),
+		return new ScanView(scan.getId(), scan.getProjectId(), scan.getName(), scan.getTool(), scan.getImportedAt(),
 				scan.getCriticalCount(), scan.getHighCount(), scan.getMediumCount(), scan.getLowCount(), total,
 				scan.getSourceFiles());
 	}
