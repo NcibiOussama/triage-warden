@@ -56,6 +56,25 @@ jobs:
       - run: ruff format --check .
       - run: pytest
 
+  scan-worker:
+    name: Scan worker (Python)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: scan-worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest
+
   console:
     name: Console (Angular)
     runs-on: ubuntu-24.04
@@ -91,7 +110,7 @@ jobs:
       - name: Scan each image for known vulnerabilities
         run: |
           status=0
-          for service in agent-runtime control-plane console; do
+          for service in agent-runtime control-plane console scan-worker; do
             echo "== $service"
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
               --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \

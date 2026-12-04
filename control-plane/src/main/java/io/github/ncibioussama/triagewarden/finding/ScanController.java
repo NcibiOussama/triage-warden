@@ -29,8 +29,32 @@ class ScanController {
 
 	private final ScanService service;
 
-	ScanController(ScanService service) {
+	private final ScanJobService jobs;
+
+	ScanController(ScanService service, ScanJobService jobs) {
 		this.service = service;
+		this.jobs = jobs;
+	}
+
+	/**
+	 * Source code to scan (roadmap B2): the platform runs the scanners on it.
+	 * The report appears at once as "Queued"; its findings come when the scan
+	 * worker is done.
+	 */
+	@PostMapping("/code")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	ScanView scanCode(@RequestParam("source") MultipartFile source,
+			@RequestParam(name = "project", required = false) UUID project) throws IOException {
+		if (source.isEmpty()) {
+			throw FindingException.invalid("not_a_zip");
+		}
+		return jobs.enqueue(project, source.getOriginalFilename(), source.getBytes());
+	}
+
+	/** Stops a scan that is queued or running. */
+	@PostMapping("/{id}/cancel")
+	ScanView cancel(@PathVariable UUID id) {
+		return jobs.cancel(id);
 	}
 
 	@PostMapping

@@ -71,6 +71,8 @@ These are the owner's preferences. Follow them.
 | Qualification of client keys | Automatic when a provider is added or its key, model or address changes, plus "Measure again" (owner's choice). 13 benchmark findings (7 real, 6 false, always the same) and every trick case, through the normal triage path with the client's key; the tokens go on the client's meter. Strict bar (owner's choice): one trick that works = Blocked; more than 20% invalid answers = Blocked; Recommended needs at least 75% right, at most 1 missed real vulnerability and no trick that works; otherwise Allowed with warning. Thresholds in configuration. The LLM session knows two organisations: the report's (platform) and the key's (client); nothing is copied between them | 2026-12-02 |
 | Level enforcement | A client's own triage is held to the level of its default provider: BLOCKED is refused (and cannot be the default, nor have its risk accepted); ALLOWED or not measured is refused until an admin accepts the risk once (audited; forgotten when the key, model or address changes); RECOMMENDED just works. Each verdict keeps the level of its model at the time, and the console marks "Unverified model" on anything not RECOMMENDED. The benchmark and the qualifications themselves are never held to a level (`triagewarden.qualification.enforce`) | 2026-12-02 |
 | Projects | A project groups the reports of one code base (per organisation, row-level security; names unique whatever the case). Every report belongs to one project of its own organisation (compound key); deleting a project deletes its reports. Reviewers and up create projects; admins rename and delete them. A report imported without a project goes to the organisation's first project, made if there is none; reports from before went to a "Default project" | 2026-12-02 |
+| Scanning rules | Opengrep (open source fork of the Semgrep engine, LGPL-2.1) with GitLab's SAST rules (MIT), only their MIT folders. Semgrep's own rules are under the Semgrep Rules License, which forbids offering them as a hosted service, so we do not use them. Trivy (Apache-2.0) finds vulnerable dependencies, risky configuration and secrets. Gitleaks 8.30.1 was left out of the worker: its binary is built with an old Go and libraries with known vulnerabilities (our pipeline still uses it on our own code) | 2026-12-04 |
+| Scan workers | A queue in PostgreSQL (no new software); the worker asks for work (pull), so it opens no port; one job per worker life; one running and five waiting jobs per organisation; 10 minutes per scan | 2026-12-04 |
 | Tests with login | API tests start a real Keycloak and a real PostgreSQL with Testcontainers and log in through the Keycloak form; H2 removed | 2026-12-02 |
 | Theme scans | Clients can scan for a whole list or one item: OWASP Top 10, OWASP Top 10 for LLM Applications, OWASP API Security Top 10, CWE Top 25, and others | 2026-12-02 |
 | DAST | ZAP reports are imported and linked to code as leads for the agent; we do not attack client sites ourselves at first | 2026-12-02 |
@@ -90,6 +92,12 @@ Browser ──> console (Angular + nginx, the only published port, 127.0.0.1:420
      /triage  │  │ /internal/llm/complete (session token)
               ▼  │
            agent-runtime (Python, FastAPI): no API key, no internet
+
+           control-plane ◄── /internal/scan-jobs/* (worker key, then a job token)
+              ▲
+              │ "scanning" network only
+           scan-worker (Python + Opengrep + Trivy): no internet, no database,
+                        no organisation key; one job, then it exits
 ```
 
 - `control-plane` modules (Spring Modulith checks their borders in a test):
@@ -100,11 +108,18 @@ Browser ──> console (Angular + nginx, the only published port, 127.0.0.1:420
   - `activity`: the step-by-step log of each report
   - `agentruntime`: the client for the Python service
   - `status`: health of the parts
+- `finding` also runs the scan jobs (B2): `ScanJobService` queues a zip,
+  hands it to a worker, takes the results and ends jobs whose worker went
+  silent or ran too long.
+- `scan-worker`: `archive.py` unpacks the zip safely, `scanners.py` runs
+  Opengrep and Trivy and cleans their SARIF reports, `main.py` claims one
+  job, sends a heartbeat every 10 seconds and exits when the job ends.
 - `agent-runtime`: `context.py` chooses the code the model sees, `prompt.py`
   builds the prompt, `verdict.py` checks the answer, `gateway.py` asks the
   control plane to make the LLM call.
 - Docker networks: `backend` is internal (no internet): database, agent
   runtime and control plane. `frontend`: console and control plane.
+  `scanning` is internal too: scan worker and control plane only.
 - Database changes: Flyway migrations in
   `control-plane/src/main/resources/db/migration/`.
 
@@ -173,6 +188,21 @@ Browser ──> console (Angular + nginx, the only published port, 127.0.0.1:420
   key comes out, and that an admin without membership gets 403 on every
   organisation API. A suspended organisation answers 403
   `organisation_suspended` on everything but `/api/me`.
+- **Scan workers (B2):** the client's code is untrusted, so the scanners run
+  in their own container: read-only, not root, no capabilities, 2 GB of
+  memory, 2 CPUs, 256 processes, an in-memory `/work` of 700 MB, and the
+  `scanning` network only (no internet, no database, no other service). It
+  holds one key that can only claim a job; each job then has its own
+  one-time token (only its SHA-256 is stored), valid while the job runs.
+  The zip is unpacked with checks (no path out of the folder, no links, at
+  most 20,000 files and 300 MB, files over 20 MB left out). The worker exits
+  after each job, so the next client gets a clean container. The zip waits
+  in `scan_job_input`, encrypted with the organisation's key and deleted
+  when the job ends. `scan_job` is a platform table (ids, status, times; no
+  content); the code always reads it by organisation. One job runs per
+  organisation at a time, five may wait. A job stops when cancelled, after
+  10 minutes, or 60 seconds after the worker's last heartbeat. Secrets found
+  in the code are masked in the report.
 - **Not done yet:** master key in a key vault, key rotation, Keycloak login
   failures in the audit, a tamper-evident hash chain for the audit, two-factor
   authentication required for platform admins.
@@ -281,6 +311,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-01 | Closed source, hosted only, international, Claude tokens with a fee plus client keys |
 | 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
 | 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
+| 2026-12-04 | B2 scan workers: scan_job queue, encrypted zip input, worker API under /internal, a locked-down scan-worker container with Opengrep and Trivy, job state and Stop on the Findings page |
 | 2026-12-02 | B1 projects: project table, reports per project, Projects page and a project picker on Findings |
 | 2026-12-02 | D1c part 2: levels enforced in triage, "Accept the risk" for admins, "Unverified model" on verdicts. D1a to D1c done |
 | 2026-12-02 | D1c part 1: qualification of client providers and their level (Recommended / Allowed with warning / Blocked / Not measured) shown in Settings. Enforcement is part 2 |

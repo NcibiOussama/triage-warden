@@ -104,6 +104,35 @@ describe('FindingsPage', () => {
     await fixture.whenStable();
   }
 
+  it('shows a scan that is running and stops it', async () => {
+    const running = { ...SCAN, total: 0, job: { status: 'RUNNING', error: null } };
+    await loaded([running], { ...FINDINGS, items: [], total: 0 });
+
+    const job = element.querySelector('.job')!;
+    expect(job.textContent).toContain('Scanning');
+    const stop = Array.from(job.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Stop')!;
+    stop.click();
+    const cancel = http.expectOne(`${API}/${SCAN.id}/cancel`);
+    expect(cancel.request.method).toBe('POST');
+    cancel.flush({});
+    await loaded([{ ...running, job: { status: 'CANCELLED', error: null } }], { ...FINDINGS, items: [], total: 0 });
+
+    expect(element.querySelector('.job')!.textContent).toContain('Scan stopped');
+    expect(element.querySelector('.job button')).toBeNull();
+  });
+
+  it('explains why a scan failed', async () => {
+    await loaded([{ ...SCAN, job: { status: 'FAILED', error: 'archive_invalid' } }]);
+
+    expect(element.querySelector('.job')!.textContent).toContain('could not be read safely');
+  });
+
+  it('shows no scan state for an imported report', async () => {
+    await loaded([{ ...SCAN, job: null }]);
+
+    expect(element.querySelector('.job')).toBeNull();
+  });
+
   function firstRow(): HTMLElement {
     return element.querySelector<HTMLElement>('tbody tr')!;
   }

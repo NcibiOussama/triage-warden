@@ -44,6 +44,13 @@ class ScanService implements Findings {
 
 	private ProjectService projects;
 
+	private ScanJobRepository jobs;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void setJobs(ScanJobRepository jobs) {
+		this.jobs = jobs;
+	}
+
 	@org.springframework.beans.factory.annotation.Autowired
 	void setProjects(ProjectService projects) {
 		this.projects = projects;
@@ -77,49 +84,123 @@ class ScanService implements Findings {
 		UUID project = projects.forImport(projectId);
 		SarifParser.ParsedScan parsed = parser.parse(content);
 		Scan scan = new Scan(UUID.randomUUID(), project, cleanName(fileName), parsed.tool(), Instant.now());
-		List<Finding> rows = new ArrayList<>(parsed.findings().size());
+		int total = store(scan, List.of(parsed), sourceZip, false);
+		// In the same transaction: a refused import leaves no log behind.
+		activity.record(scan.getId(), null, Level.INFO, "import.parsed",
+				Map.of("file", scan.getName(), "tool", scan.getTool(), "total", total));
+		logSource(scan, sourceZip != null);
+		audit.record("scan.imported", scan.getName(),
+				Map.of("tool", scan.getTool(), "findings", total, "sourceFiles", scan.getSourceFiles()));
+		return ScanView.of(scan);
+	}
+
+	/**
+	 * A report that a scan job will fill (roadmap B2): no findings yet.
+	 *
+	 * @param projectId the project; null: the first project of the organisation
+	 */
+	@Transactional
+	Scan createPending(UUID projectId, String fileName, String tools) {
+		UUID project = projects.forImport(projectId);
+		Scan scan = new Scan(UUID.randomUUID(), project, cleanName(fileName), tools, Instant.now());
+		return scans.save(scan);
+	}
+
+	/**
+	 * Adds the results of a scan job to its report, with the source files the
+	 * findings point to. Runs in the organisation of the job.
+	 *
+	 * @return the number of findings
+	 */
+	@Transactional
+	int fill(UUID scanId, List<SarifParser.ParsedScan> reports, InputStream sourceZip) {
+		Scan scan = scans.findById(scanId).orElseThrow(() -> new FindingException(HttpStatus.NOT_FOUND, "not_found"));
+		int total = store(scan, reports, sourceZip, true);
+		logSource(scan, true);
+		return total;
+	}
+
+	/** One report with the state of its scan job. */
+	@Transactional(readOnly = true)
+	ScanView view(UUID scanId, ScanJob job) {
+		return ScanView.of(scans.findById(scanId).orElseThrow(() -> new FindingException(HttpStatus.NOT_FOUND,
+				"not_found")), job);
+	}
+
+	/** Saves the findings of the reports and the source files they point to. */
+	/**
+	 * @param lenient true: an archive we cannot read gives no source files
+	 * instead of refusing (the scanners already read it)
+	 */
+	private int store(Scan scan, List<SarifParser.ParsedScan> reports, InputStream sourceZip, boolean lenient) {
+		List<Finding> rows = new ArrayList<>();
 		Set<String> paths = new HashSet<>();
-		for (SarifParser.ParsedFinding finding : parsed.findings()) {
-			scan.count(finding.severity());
-			rows.add(new Finding(UUID.randomUUID(), scan.getId(), finding));
-			if (finding.filePath() != null) {
-				paths.add(finding.filePath());
+		for (SarifParser.ParsedScan report : reports) {
+			for (SarifParser.ParsedFinding finding : report.findings()) {
+				scan.count(finding.severity());
+				rows.add(new Finding(UUID.randomUUID(), scan.getId(), finding));
+				if (finding.filePath() != null) {
+					paths.add(finding.filePath());
+				}
 			}
 		}
 		List<SourceFile> files = new ArrayList<>();
 		if (sourceZip != null) {
-			for (Map.Entry<String, String> file : archive.read(sourceZip, paths).entrySet()) {
+			Map<String, String> read;
+			try {
+				read = archive.read(sourceZip, paths);
+			}
+			catch (FindingException ex) {
+				if (!lenient) {
+					throw ex;
+				}
+				read = Map.of();
+			}
+			for (Map.Entry<String, String> file : read.entrySet()) {
 				files.add(new SourceFile(UUID.randomUUID(), scan.getId(), file.getKey(), file.getValue()));
 			}
 		}
 		scan.setSourceFiles(files.size());
+		scan.setWanted(paths.size());
 		scans.save(scan);
 		findings.saveAll(rows);
 		sources.saveAll(files);
-		// In the same transaction: a refused import leaves no log behind.
-		activity.record(scan.getId(), null, Level.INFO, "import.parsed",
-				Map.of("file", scan.getName(), "tool", scan.getTool(), "total", rows.size()));
-		if (sourceZip != null) {
+		return rows.size();
+	}
+
+	private void logSource(Scan scan, boolean withSource) {
+		if (withSource) {
 			activity.record(scan.getId(), null, Level.INFO, "import.source",
-					Map.of("kept", files.size(), "wanted", paths.size()));
+					Map.of("kept", scan.getSourceFiles(), "wanted", scan.getWanted()));
 		}
 		else {
 			activity.record(scan.getId(), null, Level.INFO, "import.no_source", Map.of());
 		}
-		audit.record("scan.imported", scan.getName(),
-				Map.of("tool", scan.getTool(), "findings", rows.size(), "sourceFiles", files.size()));
-		return ScanView.of(scan);
 	}
 
 	@Transactional(readOnly = true)
 	List<ScanView> list() {
-		return scans.findAllByOrderByImportedAtDesc().stream().map(ScanView::of).toList();
+		return withJobs(scans.findAllByOrderByImportedAtDesc());
 	}
 
 	@Transactional(readOnly = true)
 	List<ScanView> list(UUID projectId) {
-		return projectId == null ? list()
-				: scans.findAllByProjectIdOrderByImportedAtDesc(projectId).stream().map(ScanView::of).toList();
+		return projectId == null ? list() : withJobs(scans.findAllByProjectIdOrderByImportedAtDesc(projectId));
+	}
+
+	/** The reports, each with the state of its scan job when the platform ran the scanners. */
+	private List<ScanView> withJobs(List<Scan> found) {
+		if (found.isEmpty()) {
+			return List.of();
+		}
+		UUID organisation = io.github.ncibioussama.triagewarden.organisation.OrganisationContext.current()
+			.orElseThrow();
+		Map<UUID, ScanJob> byScan = new java.util.HashMap<>();
+		for (ScanJob job : jobs.findByScanIdInAndOrganisationId(found.stream().map(Scan::getId).toList(),
+				organisation)) {
+			byScan.put(job.getScanId(), job);
+		}
+		return found.stream().map((scan) -> ScanView.of(scan, byScan.get(scan.getId()))).toList();
 	}
 
 	@Transactional(readOnly = true)

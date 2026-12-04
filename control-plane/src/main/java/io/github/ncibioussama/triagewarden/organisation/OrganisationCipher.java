@@ -42,6 +42,17 @@ public class OrganisationCipher {
 				StandardCharsets.UTF_8);
 	}
 
+	/** The same protection for binary data, such as a zip of source code. */
+	public byte[] encryptBytes(byte[] plain) {
+		UUID organisation = currentOrganisation();
+		return AesGcm.encrypt(keys.forEncryption(organisation), aad(organisation), plain);
+	}
+
+	public byte[] decryptBytes(byte[] stored) {
+		UUID organisation = currentOrganisation();
+		return AesGcm.decrypt(keys.forDecryption(organisation), aad(organisation), stored);
+	}
+
 	public static boolean isEncrypted(String value) {
 		return value != null && value.startsWith(PREFIX);
 	}
