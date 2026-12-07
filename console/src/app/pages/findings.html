@@ -340,11 +340,18 @@
                       </td>
                       <td class="message">{{ finding.message }}</td>
                       <td>
-                        @if (finding.filePath) {
+                        @if (finding.filePath && !finding.web) {
                           <code>
                             {{ finding.filePath }}{{ finding.startLine ? ':' + finding.startLine : '' }}
                           </code>
                         } @else if (finding.web; as web) {
+                          @if (finding.filePath) {
+                            <!-- Roadmap B8b: the method that handles this URL, found by its route. -->
+                            <span class="tw-muted small web-handler">
+                              {{ t('findings.web.handler') }}
+                              <code>{{ finding.filePath }}{{ finding.startLine ? ':' + finding.startLine : '' }}</code>
+                            </span>
+                          }
                           <!-- From the report: shown as text, never as a link (it is the client's site). -->
                           <code class="web-url">{{ web.method }} {{ web.url }}</code>
                           @if (web.param) {

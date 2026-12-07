@@ -104,6 +104,16 @@ class Finding {
 		}
 	}
 
+	/**
+	 * Roadmap B8b: the method of the uploaded code that handles the URL of a
+	 * DAST alert, found by its route. The alert then points to that code.
+	 */
+	void handledBy(String path, int startLine, int endLine) {
+		this.filePath = path;
+		this.startLine = startLine;
+		this.endLine = endLine;
+	}
+
 	/** The request of a dynamic scan, or null for a code scan. */
 	Findings.WebRequest getWeb() {
 		if (webMethod == null && webUrl == null) {

@@ -445,6 +445,7 @@ export const en = {
   'findings.error.not_sarif': 'This file is not a SARIF report or a ZAP JSON report.',
   'findings.web.param': 'Parameter: {param}',
   'findings.web.details': 'Attack and evidence',
+  'findings.web.handler': 'Handled by',
   'findings.web.attack': 'Sent by the scanner',
   'findings.web.evidence': 'Seen in the answer',
   'findings.error.too_many_findings':
@@ -594,6 +595,8 @@ export const en = {
   'activity.unknown': 'Unknown step.',
   'activity.import.parsed': 'Report {file} read: {total} findings from {tool}.',
   'activity.import.source': 'Source code: {kept} of {wanted} files found in the archive and kept.',
+  'activity.import.routes':
+    'Routes in the source code: {routes} found; {linked} of {alerts} DAST alerts point to the method that handles their URL.',
   'activity.import.compared': 'Compared with the previous scan: {new} new, {known} already known, {gone} gone.',
   'activity.scan.theme': 'Kept {kept} of {total} findings: those of {theme}.',
   'activity.import.no_source': 'No source code: the model will see only the lines of the report.',

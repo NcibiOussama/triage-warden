@@ -91,7 +91,59 @@ class DastImportApiTests {
 		assertThat(report.body()).contains("not_sarif");
 	}
 
+	@Test
+	void withTheSourceCodeAnAlertPointsToTheMethodThatHandlesItsUrl() throws Exception {
+		TestSession owner = owner();
+		byte[] source = zip("shop-main/src/main/java/shop/ProductController.java", """
+				package shop;
+
+				@RestController
+				@RequestMapping("/api/products")
+				class ProductController {
+
+					@GetMapping("/{id}")
+					Product one(@PathVariable Long id, @RequestParam String sort) {
+						return jdbc.query("select * from product where id = " + id + " order by " + sort);
+					}
+				}
+				""", "shop-main/src/main/java/shop/Unused.java", """
+				class Unused {
+					@GetMapping("/elsewhere")
+					String other() {
+						return "x";
+					}
+				}
+				""");
+
+		HttpResponse<String> report = Uploads.upload(owner, "zap.json", ZAP, source);
+
+		assertThat(report.statusCode()).as(report.body()).isEqualTo(201);
+		String scan = id(report.body());
+		String findings = get(owner, "/api/scans/" + scan + "/findings");
+		assertThat(findings).contains(
+				"\"filePath\":\"shop-main/src/main/java/shop/ProductController.java\",\"startLine\":8,\"endLine\":10",
+				"\"hasSource\":true");
+		// The header alert on "/" has no handler in this code.
+		assertThat(findings).contains("\"ruleId\":\"zap.10021\"");
+		assertThat(get(owner, "/api/scans/" + scan + "/activity")).contains("import.routes", "\"linked\":1",
+				"\"alerts\":2");
+		// Only the file a finding points to is kept, not every file with routes.
+		assertThat(report.body()).contains("\"sourceFiles\":1");
+	}
+
 	// ----- helpers
+
+	private static byte[] zip(String... namesAndContents) throws java.io.IOException {
+		java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+		try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes)) {
+			for (int i = 0; i < namesAndContents.length; i += 2) {
+				zip.putNextEntry(new java.util.zip.ZipEntry(namesAndContents[i]));
+				zip.write(namesAndContents[i + 1].getBytes(java.nio.charset.StandardCharsets.UTF_8));
+				zip.closeEntry();
+			}
+		}
+		return bytes.toByteArray();
+	}
 
 	private TestSession owner() {
 		String email = "dast-" + UUID.randomUUID().toString().substring(0, 8) + "@example.test";

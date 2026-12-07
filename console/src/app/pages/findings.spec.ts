@@ -789,6 +789,31 @@ describe('FindingsPage', () => {
     expect(element.textContent).not.toContain('No location');
   });
 
+  it('shows the method that handles the URL of a ZAP alert when it was found', async () => {
+    const zap = {
+      ...FINDINGS,
+      items: [
+        {
+          id: 'z',
+          ruleId: 'zap.40018',
+          message: 'SQL Injection',
+          severity: 'HIGH',
+          filePath: 'src/main/java/shop/ProductController.java',
+          startLine: 42,
+          web: { method: 'GET', url: 'https://shop.example.test/api/products/1', param: 'sort', attack: null, evidence: null },
+        },
+      ],
+      total: 1,
+    };
+    await loaded([SCAN], zap);
+
+    expect(element.querySelector('.web-url')!.textContent).toContain('GET https://shop.example.test/api/products/1');
+    expect(element.querySelector('.web-handler')!.textContent).toContain(
+      'Handled by src/main/java/shop/ProductController.java:42',
+    );
+    expect(element.querySelector('.web-details')).toBeNull();
+  });
+
   it('sends nothing about a theme when everything is wanted', async () => {
     await loaded([]);
     pick(new File(['PK'], 'code.zip'), '#code-zip');
