@@ -1,11 +1,13 @@
 package io.github.ncibioussama.triagewarden.gitsource;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -21,6 +23,7 @@ import org.springframework.stereotype.Service;
 
 import io.github.ncibioussama.triagewarden.finding.Findings;
 import io.github.ncibioussama.triagewarden.organisation.AuditLog;
+import io.github.ncibioussama.triagewarden.organisation.OrganisationCipher;
 
 /**
  * The Git connections of an organisation (roadmap B4a), and the scan of one
@@ -30,7 +33,8 @@ import io.github.ncibioussama.triagewarden.organisation.AuditLog;
  * Admin: "Connect GitHub" ─► state (10 min, once) ─► GitHub: install the App, pick repositories
  *        ◄── back with installation id + one-time user code + state
  *        state is ours and the user's? the user can see that installation? ─► connection saved
- * Reviewer: pick a repository ─► download (installation token) ─► scan queue (B2)
+ * Admin: GitLab address + read-only token ─► checked with GitLab ─► token saved, encrypted (B4b)
+ * Reviewer: pick a repository ─► download (installation token or GitLab token) ─► scan queue (B2)
  * </pre>
  */
 @Service
@@ -43,28 +47,40 @@ class GitConnectionService {
 
 	private final GitHubApp github;
 
+	private final GitLabClient gitlab;
+
+	private final OrganisationCipher cipher;
+
 	private final JdbcTemplate jdbc;
 
 	private final Findings findings;
 
 	private final AuditLog audit;
 
-	GitConnectionService(GitHubApp github, JdbcTemplate jdbc, Findings findings, AuditLog audit) {
+	GitConnectionService(GitHubApp github, GitLabClient gitlab, OrganisationCipher cipher, JdbcTemplate jdbc,
+			Findings findings, AuditLog audit) {
 		this.github = github;
+		this.gitlab = gitlab;
+		this.cipher = cipher;
 		this.jdbc = jdbc;
 		this.findings = findings;
 		this.audit = audit;
 	}
 
-	record ConnectionView(UUID id, String provider, String accountLogin, String accountType, String createdBy,
-			Instant createdAt) {
+	/** baseUrl and tokenExpiresAt are for GitLab only; the token itself never leaves the server. */
+	record ConnectionView(UUID id, String provider, String accountLogin, String accountType, String baseUrl,
+			LocalDate tokenExpiresAt, String createdBy, Instant createdAt) {
 	}
 
 	record Overview(boolean githubEnabled, List<ConnectionView> connections) {
 	}
 
-	record RepositoryView(UUID connectionId, String accountLogin, String fullName, String defaultBranch,
-			boolean isPrivate) {
+	record RepositoryView(UUID connectionId, String provider, String accountLogin, String fullName,
+			String defaultBranch, boolean isPrivate) {
+	}
+
+	/** A saved connection, as the server needs it to call the Git host. */
+	private record Connection(UUID id, String provider, Long installationId, String baseUrl, String tokenEncrypted) {
 	}
 
 	Overview overview() {
@@ -122,32 +138,76 @@ class GitConnectionService {
 				cut(name(), 320), Timestamp.from(Instant.now()));
 		audit.record("git.connected", installation.accountLogin(), Map.of("provider", "GITHUB"));
 		return connections().stream()
-			.filter((connection) -> connection.accountLogin().equals(cut(installation.accountLogin(), 100)))
+			.filter((connection) -> connection.provider().equals("GITHUB")
+					&& connection.accountLogin().equals(cut(installation.accountLogin(), 100)))
+			.findFirst()
+			.orElseThrow();
+	}
+
+	/**
+	 * Connects a GitLab account with an access token its admin created on
+	 * GitLab. The token is checked with GitLab first (active, read-only), then
+	 * stored encrypted with the organisation's key. The same account again
+	 * replaces its token.
+	 */
+	ConnectionView connectGitLab(String baseUrl, String token) {
+		String address = gitlab.checkAddress(baseUrl);
+		String cleanToken = token == null ? "" : token.strip();
+		GitLabClient.Account account = gitlab.account(address, cleanToken);
+		jdbc.update("""
+				insert into git_connection (id, provider, account_login, account_type, base_url, token_encrypted,
+				    token_expires_at, created_by, created_at)
+				values (?, 'GITLAB', ?, ?, ?, ?, ?, ?, ?)
+				on conflict (organisation_id, base_url, account_login) where provider = 'GITLAB'
+				do update set token_encrypted = excluded.token_encrypted, token_expires_at = excluded.token_expires_at,
+				    account_type = excluded.account_type, created_by = excluded.created_by, created_at = excluded.created_at""",
+				UUID.randomUUID(), cut(account.login(), 100), cut(account.type(), 20), address,
+				cipher.encrypt(cleanToken), account.expiresAt() == null ? null : java.sql.Date.valueOf(account.expiresAt()),
+				cut(name(), 320), Timestamp.from(Instant.now()));
+		audit.record("git.connected", account.login(), Map.of("provider", "GITLAB", "host", URI.create(address).getHost()));
+		return connections().stream()
+			.filter((connection) -> connection.provider().equals("GITLAB") && address.equals(connection.baseUrl())
+					&& connection.accountLogin().equals(cut(account.login(), 100)))
 			.findFirst()
 			.orElseThrow();
 	}
 
 	void disconnect(UUID connectionId) {
-		Long installation = installationOf(connectionId);
+		Connection connection = connection(connectionId);
 		jdbc.update("delete from git_connection where id = ?", connectionId);
-		github.forget(installation);
-		audit.record("git.disconnected", connectionId.toString(), Map.of("provider", "GITHUB"));
+		if (connection.installationId() != null) {
+			github.forget(connection.installationId());
+		}
+		audit.record("git.disconnected", connectionId.toString(), Map.of("provider", connection.provider()));
 	}
 
-	/** The repositories of every connection; a connection GitHub no longer knows is skipped. */
+	/**
+	 * The repositories of every connection. A connection its host no longer
+	 * accepts (App uninstalled, token expired or revoked) is skipped.
+	 */
 	List<RepositoryView> repositories() {
 		List<RepositoryView> found = new ArrayList<>();
-		for (Map<String, Object> row : jdbc.queryForList(
-				"select id, installation_id, account_login from git_connection order by created_at")) {
-			UUID id = (UUID) row.get("id");
+		for (Map<String, Object> row : jdbc.queryForList("""
+				select id, provider, installation_id, base_url, token_encrypted, account_login
+				from git_connection order by created_at""")) {
+			Connection connection = connection(row);
+			String login = (String) row.get("account_login");
 			try {
-				for (GitHubApp.Repository repository : github.repositories(((Number) row.get("installation_id")).longValue())) {
-					found.add(new RepositoryView(id, (String) row.get("account_login"), repository.fullName(),
-							repository.defaultBranch(), repository.isPrivate()));
+				if (connection.provider().equals("GITLAB")) {
+					for (GitLabClient.Project project : gitlab.projects(connection.baseUrl(), token(connection))) {
+						found.add(new RepositoryView(connection.id(), "GITLAB", login, project.fullName(),
+								project.defaultBranch(), project.isPrivate()));
+					}
+				}
+				else {
+					for (GitHubApp.Repository repository : github.repositories(connection.installationId())) {
+						found.add(new RepositoryView(connection.id(), "GITHUB", login, repository.fullName(),
+								repository.defaultBranch(), repository.isPrivate()));
+					}
 				}
 			}
 			catch (GitException ex) {
-				if (!"installation_gone".equals(ex.code())) {
+				if (!"installation_gone".equals(ex.code()) && !"token_invalid".equals(ex.code())) {
 					throw ex;
 				}
 			}
@@ -160,42 +220,68 @@ class GitConnectionService {
 	 * and queues its scan. Returns the id of the new report.
 	 */
 	UUID scan(UUID connectionId, String fullName, String ref, UUID projectId) {
-		long installation = installationOf(connectionId);
-		GitHubApp.Repository repository = github.repository(installation, fullName);
-		String wanted = ref == null || ref.isBlank() ? repository.defaultBranch() : ref.strip();
-		byte[] zip = RepositoryArchive.withoutTopFolder(github.zipball(installation, repository.fullName(), wanted,
-				MAX_ZIP_BYTES));
+		Connection connection = connection(connectionId);
+		String name;
+		String wanted;
+		byte[] archive;
+		if (connection.provider().equals("GITLAB")) {
+			String token = token(connection);
+			GitLabClient.Project project = gitlab.project(connection.baseUrl(), token, fullName);
+			wanted = ref == null || ref.isBlank() ? project.defaultBranch() : ref.strip();
+			name = project.fullName();
+			archive = gitlab.archive(connection.baseUrl(), token, project.id(), wanted, MAX_ZIP_BYTES);
+		}
+		else {
+			GitHubApp.Repository repository = github.repository(connection.installationId(), fullName);
+			wanted = ref == null || ref.isBlank() ? repository.defaultBranch() : ref.strip();
+			name = repository.fullName();
+			archive = github.zipball(connection.installationId(), repository.fullName(), wanted, MAX_ZIP_BYTES);
+		}
+		byte[] zip = RepositoryArchive.withoutTopFolder(archive);
 		if (zip.length < 4 || zip[0] != 'P' || zip[1] != 'K' || zip[2] != 3 || zip[3] != 4) {
 			throw new GitException(HttpStatus.BAD_REQUEST, "repository_empty");
 		}
 		UUID scanId;
 		try {
-			scanId = findings.scanCode(projectId, repository.fullName() + "@" + wanted, zip);
+			scanId = findings.scanCode(projectId, name + "@" + wanted, zip);
 		}
 		catch (IllegalStateException ex) {
 			throw new GitException(statusOf(ex.getMessage()), ex.getMessage());
 		}
-		audit.record("git.scan", repository.fullName(), Map.of("ref", wanted, "bytes", zip.length));
+		audit.record("git.scan", name, Map.of("ref", wanted, "bytes", zip.length, "provider", connection.provider()));
 		return scanId;
 	}
 
 	private List<ConnectionView> connections() {
 		return jdbc.query("""
-				select id, provider, account_login, account_type, created_by, created_at
+				select id, provider, account_login, account_type, base_url, token_expires_at, created_by, created_at
 				from git_connection order by created_at""", (row, n) -> new ConnectionView(
 				row.getObject("id", UUID.class), row.getString("provider"), row.getString("account_login"),
-				row.getString("account_type"), row.getString("created_by"),
-				row.getTimestamp("created_at").toInstant()));
+				row.getString("account_type"), row.getString("base_url"),
+				row.getDate("token_expires_at") == null ? null : row.getDate("token_expires_at").toLocalDate(),
+				row.getString("created_by"), row.getTimestamp("created_at").toInstant()));
 	}
 
 	/** Row-level security: a connection of another organisation is not found. */
-	private long installationOf(UUID connectionId) {
-		List<Long> found = jdbc.queryForList("select installation_id from git_connection where id = ?", Long.class,
-				connectionId);
+	private Connection connection(UUID connectionId) {
+		List<Map<String, Object>> found = jdbc.queryForList("""
+				select id, provider, installation_id, base_url, token_encrypted
+				from git_connection where id = ?""", connectionId);
 		if (found.isEmpty()) {
 			throw new GitException(HttpStatus.NOT_FOUND, "connection_not_found");
 		}
-		return found.get(0);
+		return connection(found.get(0));
+	}
+
+	private static Connection connection(Map<String, Object> row) {
+		Object installation = row.get("installation_id");
+		return new Connection((UUID) row.get("id"), (String) row.get("provider"),
+				installation == null ? null : ((Number) installation).longValue(), (String) row.get("base_url"),
+				(String) row.get("token_encrypted"));
+	}
+
+	private String token(Connection connection) {
+		return cipher.decrypt(connection.tokenEncrypted());
 	}
 
 	private void requireGitHub() {

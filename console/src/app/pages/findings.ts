@@ -25,6 +25,7 @@ type AddMode = 'scan' | 'repo' | 'import';
 /** A repository of a connected Git account (roadmap B4). */
 interface Repository {
   connectionId: string;
+  provider: 'GITHUB' | 'GITLAB';
   accountLogin: string;
   fullName: string;
   defaultBranch: string;

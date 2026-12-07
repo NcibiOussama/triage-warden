@@ -11,6 +11,19 @@ const CONNECTION = {
   provider: 'GITHUB',
   accountLogin: 'acme',
   accountType: 'Organization',
+  baseUrl: null,
+  tokenExpiresAt: null,
+  createdBy: 'ada@example.test',
+  createdAt: '2026-12-07T10:00:00Z',
+};
+
+const GITLAB = {
+  id: 'c2',
+  provider: 'GITLAB',
+  accountLogin: 'veridocs-bot',
+  accountType: 'Bot',
+  baseUrl: 'https://gitlab.example.com',
+  tokenExpiresAt: '2020-01-31',
   createdBy: 'ada@example.test',
   createdAt: '2026-12-07T10:00:00Z',
 };
@@ -59,7 +72,7 @@ describe('GitConnectionsCard', () => {
     http.expectOne({ method: 'DELETE', url: '/api/git/connections/c1' }).flush(null);
     http.expectOne('/api/git/connections').flush({ githubEnabled: true, connections: [] });
     await fixture.whenStable();
-    expect(element.querySelector('.git-none')!.textContent).toContain('No GitHub account connected.');
+    expect(element.querySelector('.git-none')!.textContent).toContain('No Git account connected.');
   });
 
   it('shows the answer of GitHub after the install, with a safe fallback', async () => {
@@ -86,5 +99,50 @@ describe('GitConnectionsCard', () => {
       .flush({ code: 'github_disabled' }, { status: 503, statusText: 'Unavailable' });
     await fixture.whenStable();
     expect(element.querySelector('[role=alert]')!.textContent).toContain('GitHub is not set up');
+  });
+
+  it('connects GitLab with a token, then forgets the token in the page', async () => {
+    await open();
+    http.expectOne('/api/git/connections').flush({ githubEnabled: false, connections: [] });
+    await fixture.whenStable();
+    const token = element.querySelector<HTMLInputElement>('#gitlab-token')!;
+    expect(token.type).toBe('password');
+    const address = element.querySelector<HTMLInputElement>('#gitlab-address')!;
+    address.value = 'https://gitlab.example.com ';
+    address.dispatchEvent(new Event('input'));
+    token.value = ' glpat-abc ';
+    token.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    element.querySelector<HTMLButtonElement>('.git-gitlab-connect')!.click();
+    const request = http.expectOne({ method: 'POST', url: '/api/git/gitlab' });
+    expect(request.request.body).toEqual({ baseUrl: 'https://gitlab.example.com', token: 'glpat-abc' });
+    request.flush(GITLAB, { status: 201, statusText: 'Created' });
+    http.expectOne('/api/git/connections').flush({ githubEnabled: false, connections: [GITLAB] });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.git-result')!.textContent).toContain('GitLab is connected.');
+    expect(element.querySelector<HTMLInputElement>('#gitlab-token')!.value).toBe('');
+    expect(element.textContent).toContain('GitLab · gitlab.example.com · Bot');
+    expect(element.querySelector('.git-expiry')!.textContent).toContain('Token expired on');
+    expect(element.textContent).toContain('also revoke the token on GitLab');
+  });
+
+  it('explains why GitLab refused a token', async () => {
+    await open();
+    http.expectOne('/api/git/connections').flush({ githubEnabled: false, connections: [] });
+    await fixture.whenStable();
+    const token = element.querySelector<HTMLInputElement>('#gitlab-token')!;
+    token.value = 'glpat-writer';
+    token.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    element.querySelector<HTMLButtonElement>('.git-gitlab-connect')!.click();
+    http
+      .expectOne({ method: 'POST', url: '/api/git/gitlab' })
+      .flush({ code: 'token_too_powerful' }, { status: 400, statusText: 'Bad Request' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('could change things on GitLab');
   });
 });

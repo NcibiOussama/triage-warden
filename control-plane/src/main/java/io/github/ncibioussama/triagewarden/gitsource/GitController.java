@@ -74,6 +74,17 @@ class GitController {
 		return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/organisation?git=" + result)).build();
 	}
 
+	/** @param token never logged, never sent back; stored encrypted */
+	record GitLabRequest(String baseUrl, String token) {
+	}
+
+	/** Connects a GitLab account with a read-only access token (roadmap B4b). */
+	@PostMapping("/api/git/gitlab")
+	@ResponseStatus(HttpStatus.CREATED)
+	GitConnectionService.ConnectionView connectGitLab(@RequestBody GitLabRequest request) {
+		return service.connectGitLab(request.baseUrl(), request.token());
+	}
+
 	@DeleteMapping("/api/git/connections/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void disconnect(@PathVariable UUID id) {

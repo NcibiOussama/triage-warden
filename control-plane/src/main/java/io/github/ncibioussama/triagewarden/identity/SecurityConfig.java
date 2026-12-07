@@ -118,7 +118,7 @@ class SecurityConfig {
 			.requestMatchers("/api/organisation", "/api/organisation/**", "/api/settings/**")
 			.hasRole(Role.ADMIN.name())
 			// Admins: connect and disconnect a Git host (roadmap B4).
-			.requestMatchers("/api/git/github/**")
+			.requestMatchers("/api/git/github/**", "/api/git/gitlab")
 			.hasRole(Role.ADMIN.name())
 			.requestMatchers(HttpMethod.DELETE, "/api/git/connections/*")
 			.hasRole(Role.ADMIN.name())

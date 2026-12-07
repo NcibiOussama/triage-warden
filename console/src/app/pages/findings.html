@@ -80,7 +80,9 @@
           <label for="repo-name">{{ t('findings.repo.repository') }}</label>
           <select id="repo-name" class="tw-input" (change)="repoIndex.set(+$any($event.target).value)">
             @for (repository of list; track repository.connectionId + repository.fullName; let index = $index) {
-              <option [value]="index" [selected]="index === repoIndex()">{{ repository.fullName }}</option>
+              <option [value]="index" [selected]="index === repoIndex()">
+                {{ repository.fullName }} ({{ repository.provider === 'GITLAB' ? 'GitLab' : 'GitHub' }})
+              </option>
             }
           </select>
         </div>
