@@ -273,6 +273,21 @@ class ScanService implements Findings {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
+	public boolean reportExists(UUID scanId) {
+		return scans.existsById(scanId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<UUID> idsOfReport(UUID scanId) {
+		return findings.findByScanIdOrderBySeverityRankAscFilePathAscStartLineAscIdAsc(scanId, Pageable.unpaged())
+			.stream()
+			.map(Finding::getId)
+			.toList();
+	}
+
+	@Override
 	@Transactional
 	public void deleteReport(UUID scanId) {
 		delete(scanId);

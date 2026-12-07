@@ -180,6 +180,48 @@
           }
         </div>
 
+        @if (canReview() || batch()) {
+          <div class="tw-card__body batch">
+            @if (batch(); as run) {
+              @if (run.status === 'RUNNING') {
+                <span class="row" role="status">
+                  <span class="tw-badge tw-badge--brand">
+                    {{ t('batch.progress', { done: run.done, total: run.total }) }}
+                  </span>
+                  @if (run.failed > 0) {
+                    <span class="tw-badge tw-badge--medium">{{ t('batch.failedCount', { failed: run.failed }) }}</span>
+                  }
+                  @if (run.stopRequested) {
+                    <span class="tw-muted small">{{ t('batch.stopping') }}</span>
+                  } @else if (canReview()) {
+                    <button type="button" class="tw-btn tw-btn--sm batch-stop" (click)="stopTriageAll()">
+                      {{ t('batch.stop') }}
+                    </button>
+                  }
+                </span>
+              } @else {
+                <p class="small batch-end" [class.tw-muted]="run.status !== 'FAILED'" role="status">
+                  {{ t(batchStatus(run), { done: run.done, total: run.total, reason: t(batchReason(run)) }) }}
+                  @if (run.failed > 0) {
+                    {{ t('batch.failedCount', { failed: run.failed }) }}.
+                  }
+                </p>
+              }
+            }
+            @if (canReview() && batch()?.status !== 'RUNNING' && withoutVerdict() > 0 && !jobActive(scan)) {
+              <div class="row">
+                <button type="button" class="tw-btn tw-btn--primary tw-btn--sm batch-run" (click)="triageAll()">
+                  {{ t('batch.run', { count: withoutVerdict() }) }}
+                </button>
+                <span class="tw-field__help">{{ t('batch.help') }}</span>
+              </div>
+            }
+            @if (batchError(); as failure) {
+              <p class="tw-alert tw-alert--danger batch-error" role="alert">{{ t(failure) }}</p>
+            }
+          </div>
+        }
+
         <app-activity-log [scanId]="scan.id" [live]="busy()" />
 
         <p class="tw-card__body notice"><span class="tw-alert">{{ t('triage.notice') }}</span></p>

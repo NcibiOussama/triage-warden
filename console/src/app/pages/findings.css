@@ -59,6 +59,21 @@
   flex-basis: 100%;
 }
 
+/* Triage of the whole report (roadmap B6). */
+.batch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tw-space-2);
+}
+
+.batch .row {
+  margin-bottom: 0;
+}
+
+.batch-end {
+  margin: 0;
+}
+
 /* "New" next to the rule of a finding not seen in earlier scans. */
 .new {
   margin-left: var(--tw-space-2);

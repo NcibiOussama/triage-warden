@@ -77,8 +77,16 @@ describe('FindingsPage', () => {
     }
   }
 
+  /** The state of the report triage loads by itself: answer "none" unless a test did. */
+  function answerBatch(batch: object | null = null): void {
+    for (const request of http.match((r) => r.method === 'GET' && r.url.endsWith('/triage-all'))) {
+      request.flush(batch);
+    }
+  }
+
   afterEach(() => {
     answerActivity();
+    answerBatch();
     http.verify();
   });
 
@@ -532,6 +540,62 @@ describe('FindingsPage', () => {
     await loaded([SCAN], FINDINGS, [verdict]);
 
     expect(firstRow().querySelector('.unverified')!.textContent).toContain('Unverified model');
+  });
+
+  it('triages the whole report, shows the progress and stops it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await loaded();
+      answerBatch();
+      await fixture.whenStable();
+      const run = element.querySelector<HTMLButtonElement>('.batch-run')!;
+      expect(run.textContent).toContain('Triage all (2 without a verdict)');
+
+      run.click();
+      const start = http.expectOne({ method: 'POST', url: `${API}/${SCAN.id}/triage-all` });
+      expect(start.request.body).toEqual({ language: 'en' });
+      start.flush({ status: 'RUNNING', error: null, total: 2, done: 0, failed: 0, stopRequested: false });
+      http.expectOne(`${API}/${SCAN.id}/triage`).flush([]);
+      await fixture.whenStable();
+      expect(element.querySelector('.batch')!.textContent).toContain('Triaging the report: 0 of 2 done');
+      expect(element.querySelector('.batch-run')).toBeNull();
+
+      element.querySelector<HTMLButtonElement>('.batch-stop')!.click();
+      http
+        .expectOne({ method: 'POST', url: `${API}/${SCAN.id}/triage-all/stop` })
+        .flush({ status: 'RUNNING', error: null, total: 2, done: 1, failed: 0, stopRequested: true });
+      http.expectOne(`${API}/${SCAN.id}/triage`).flush([]);
+      await fixture.whenStable();
+      expect(element.querySelector('.batch')!.textContent).toContain('Stopping after the current finding');
+
+      await vi.advanceTimersByTimeAsync(3000);
+      http
+        .expectOne({ method: 'GET', url: `${API}/${SCAN.id}/triage-all` })
+        .flush({ status: 'STOPPED', error: null, total: 2, done: 1, failed: 0, stopRequested: true });
+      http.expectOne(`${API}/${SCAN.id}/triage`).flush([]);
+      await fixture.whenStable();
+      expect(element.querySelector('.batch-end')!.textContent).toContain('Stopped: 1 of 2 findings triaged.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('explains why a report triage ended early, and why it could not start', async () => {
+    await loaded();
+    answerBatch({ status: 'FAILED', error: 'budget_exceeded', total: 2, done: 1, failed: 0, stopRequested: false });
+    await fixture.whenStable();
+    expect(element.querySelector('.batch-end')!.textContent).toContain(
+      'The report triage stopped after 1 of 2 findings:',
+    );
+
+    element.querySelector<HTMLButtonElement>('.batch-run')!.click();
+    http
+      .expectOne({ method: 'POST', url: `${API}/${SCAN.id}/triage-all` })
+      .flush({ code: 'batch_running' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+    expect(element.querySelector('.batch-error')!.textContent).toContain(
+      'Another report of your organisation is being triaged',
+    );
   });
 
   it('compares a report with the previous scan and marks new findings', async () => {

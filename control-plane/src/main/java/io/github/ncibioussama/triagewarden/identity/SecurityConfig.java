@@ -119,7 +119,8 @@ class SecurityConfig {
 			.hasRole(Role.ADMIN.name())
 			// Reviewers: import and delete reports, run triage.
 			.requestMatchers(HttpMethod.POST, "/api/scans", "/api/scans/code", "/api/scans/*/cancel",
-					"/api/findings/*/triage", "/api/findings/*/review", "/api/projects")
+					"/api/findings/*/triage", "/api/findings/*/review", "/api/projects", "/api/scans/*/triage-all",
+					"/api/scans/*/triage-all/stop")
 			.hasRole(Role.REVIEWER.name())
 			.requestMatchers(HttpMethod.DELETE, "/api/scans/*")
 			.hasRole(Role.REVIEWER.name())
