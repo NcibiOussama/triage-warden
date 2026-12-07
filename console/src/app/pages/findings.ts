@@ -47,6 +47,21 @@ interface ScanJob {
 /** How often the page asks for news while a scan is queued or running. */
 const JOB_POLL_MS = 4000;
 
+/** How often the page asks for news while the report is being triaged (roadmap B6). */
+const BATCH_POLL_MS = 3000;
+
+type BatchStatus = 'RUNNING' | 'DONE' | 'STOPPED' | 'FAILED' | 'INTERRUPTED';
+
+/** A triage of the whole report, in the background (roadmap B6). */
+interface Batch {
+  status: BatchStatus;
+  error: string | null;
+  total: number;
+  done: number;
+  failed: number;
+  stopRequested: boolean;
+}
+
 interface Finding {
   id: string;
   ruleId: string;
@@ -179,6 +194,7 @@ export class FindingsPage {
       if (this.pollTimer) {
         clearTimeout(this.pollTimer);
       }
+      this.stopWatchingBatch();
     });
     this.http.get<{ id: string; name: string }[]>('/api/projects').subscribe({
       next: (projects) => this.projects.set(projects),
@@ -288,8 +304,116 @@ export class FindingsPage {
   /** True while a job of the shown report runs: the activity log is then live. */
   protected readonly busy = computed(
     () =>
-      this.importing() || Object.keys(this.triaging()).length > 0 || this.jobActive(this.selected()),
+      this.importing() ||
+      Object.keys(this.triaging()).length > 0 ||
+      this.jobActive(this.selected()) ||
+      this.batch()?.status === 'RUNNING',
   );
+
+  /** The newest triage of the whole shown report, or null (roadmap B6). */
+  protected readonly batch = signal<Batch | null>(null);
+  protected readonly batchError = signal<MessageKey | null>(null);
+  private batchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Findings of the shown report that have no verdict yet. */
+  protected readonly withoutVerdict = computed(() => {
+    const scan = this.selected();
+    return scan ? Math.max(0, scan.total - Object.keys(this.verdicts()).length) : 0;
+  });
+
+  protected triageAll(): void {
+    const id = this.selectedId();
+    if (!id) {
+      return;
+    }
+    this.batchError.set(null);
+    this.http
+      .post<Batch>(`${API}/${id}/triage-all`, { language: this.i18n.lang() })
+      .subscribe({
+        next: (batch) => this.showBatch(id, batch),
+        error: (failure: HttpErrorResponse) => this.batchError.set(errorKey(failure, 'triage.error.')),
+      });
+  }
+
+  protected stopTriageAll(): void {
+    const id = this.selectedId();
+    if (!id) {
+      return;
+    }
+    this.http.post<Batch>(`${API}/${id}/triage-all/stop`, {}).subscribe({
+      next: (batch) => this.showBatch(id, batch),
+      error: (failure: HttpErrorResponse) => {
+        this.batchError.set(errorKey(failure, 'triage.error.'));
+        this.loadBatch();
+      },
+    });
+  }
+
+  /** The end of a batch, with its reason when it stopped early; codes from the network only if ours. */
+  protected batchStatus(batch: Batch): MessageKey {
+    const key = `batch.status.${batch.status}`;
+    return key in en ? (key as MessageKey) : 'batch.status.FAILED';
+  }
+
+  protected batchReason(batch: Batch): MessageKey {
+    const key = `triage.error.${batch.error}`;
+    return key in en ? (key as MessageKey) : 'triage.error.generic';
+  }
+
+  private loadBatch(): void {
+    const id = this.selectedId();
+    this.stopWatchingBatch();
+    this.batch.set(null);
+    this.batchError.set(null);
+    if (!id) {
+      return;
+    }
+    this.http.get<Batch | null>(`${API}/${id}/triage-all`).subscribe({
+      next: (batch) => this.showBatch(id, batch),
+      error: () => this.batch.set(null),
+    });
+  }
+
+  /** Shows a batch; while it runs, asks again in a few seconds and refreshes the verdicts. */
+  private showBatch(scanId: string, batch: Batch | null): void {
+    if (this.selectedId() !== scanId) {
+      return;
+    }
+    const wasRunning = this.batch()?.status === 'RUNNING';
+    this.batch.set(batch);
+    if (wasRunning || batch?.status === 'RUNNING') {
+      this.refreshVerdicts(scanId);
+    }
+    this.stopWatchingBatch();
+    if (batch?.status === 'RUNNING') {
+      this.batchTimer = setTimeout(() => {
+        this.batchTimer = null;
+        this.http.get<Batch | null>(`${API}/${scanId}/triage-all`).subscribe({
+          next: (next) => this.showBatch(scanId, next),
+          error: () => this.showBatch(scanId, batch),
+        });
+      }, BATCH_POLL_MS);
+    }
+  }
+
+  private stopWatchingBatch(): void {
+    if (this.batchTimer) {
+      clearTimeout(this.batchTimer);
+      this.batchTimer = null;
+    }
+  }
+
+  /** New verdicts of a running batch, without clearing the ones on screen. */
+  private refreshVerdicts(scanId: string): void {
+    this.http.get<Triage[]>(`${API}/${scanId}/triage`).subscribe({
+      next: (results) => {
+        if (this.selectedId() === scanId) {
+          this.verdicts.set(Object.fromEntries(results.map((result) => [result.findingId, result])));
+        }
+      },
+      error: () => undefined,
+    });
+  }
 
   protected jobActive(scan: Scan | null): boolean {
     return scan?.job?.status === 'QUEUED' || scan?.job?.status === 'RUNNING';
@@ -511,6 +635,7 @@ export class FindingsPage {
       // The findings stay usable without their verdicts.
       error: () => this.verdicts.set({}),
     });
+    this.loadBatch();
   }
 
   private loadFindings(page: number): void {

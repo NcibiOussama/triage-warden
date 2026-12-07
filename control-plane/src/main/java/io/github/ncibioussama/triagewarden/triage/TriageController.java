@@ -22,9 +22,30 @@ class TriageController {
 
 	private final ReviewService reviews;
 
-	TriageController(TriageService service, ReviewService reviews) {
+	private final BatchTriageService batches;
+
+	TriageController(TriageService service, ReviewService reviews, BatchTriageService batches) {
 		this.service = service;
 		this.reviews = reviews;
+		this.batches = batches;
+	}
+
+	/** Triages every finding of the report that has no verdict yet, in the background (roadmap B6). */
+	@PostMapping("/api/scans/{scanId}/triage-all")
+	ResponseEntity<BatchTriageService.BatchView> triageAll(@PathVariable UUID scanId,
+			@RequestBody(required = false) TriageOptions options) {
+		return ResponseEntity.accepted().body(batches.start(scanId, options == null ? null : options.language()));
+	}
+
+	@PostMapping("/api/scans/{scanId}/triage-all/stop")
+	BatchTriageService.BatchView stopTriageAll(@PathVariable UUID scanId) {
+		return batches.stop(scanId);
+	}
+
+	/** The newest report triage of the report; 204 when there was none. */
+	@GetMapping("/api/scans/{scanId}/triage-all")
+	ResponseEntity<BatchTriageService.BatchView> triageAllState(@PathVariable UUID scanId) {
+		return batches.latest(scanId).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
 	}
 
 	/** correctVerdict: TRUE_POSITIVE (a real vulnerability) or FALSE_POSITIVE (not one). */

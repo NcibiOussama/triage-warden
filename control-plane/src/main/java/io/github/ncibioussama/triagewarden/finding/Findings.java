@@ -21,6 +21,15 @@ public interface Findings {
 	/** All findings of a report of the current organisation. */
 	List<FindingSnapshot> ofReport(UUID scanId);
 
+	/** Whether the report exists in the current organisation. */
+	boolean reportExists(UUID scanId);
+
+	/**
+	 * The ids of the findings of a report, the most serious first: cheaper
+	 * than {@link #ofReport} when each one is read later on its own.
+	 */
+	List<UUID> idsOfReport(UUID scanId);
+
 	/** Deletes a report of the current organisation, with its findings and source. */
 	void deleteReport(UUID scanId);
 

@@ -75,6 +75,7 @@ The main Spring test classes, by feature:
 | Projects (B1) | `ProjectApiTests` |
 | Scan workers (B2, B3) | `ScanJobApiTests` (plus pytest in `scan-worker/tests`) |
 | Same finding over time (B5) | `FindingHistoryTests` |
+| Triage a whole report (B6) | `BatchTriageApiTests` |
 
 Evaluation (not in the pipeline): `evals/run_eval.py` on the OWASP
 Benchmark sample. Last result: 87% correct with source context. Run it again
@@ -180,6 +181,19 @@ Role table to check (✓ allowed, ✗ refused):
 | 4c.5 | Import the same report into another project. | Not compared: the projects do not share findings. |
 | 4c.6 | Settings, Model accuracy, after 4c.2. | The reviewed verdict counts once, not once per scan. |
 | 4c.7 | Triage a finding whose verdict was carried over. | The new verdict replaces the copy; the earlier report keeps its own verdict. |
+
+### 2.4d Triage a whole report (B6)
+
+| # | Step | Expected |
+|---|---|---|
+| 4d.1 | As a Reviewer, open a report with findings and no verdicts. | A button "Triage all (n without a verdict)" with a short help text. |
+| 4d.2 | Press it. | "Triaging the report: 0 of n done", then the numbers grow; verdicts appear in the table without reloading; the activity log shows each triage. The most serious findings are triaged first. |
+| 4d.3 | Press **Stop** while it runs. | "Stopping after the current finding…", then "Stopped: k of n findings triaged." The button comes back for the rest. |
+| 4d.4 | Start a report triage, then start another on a second report of the same organisation. | Refused: "Another report of your organisation is being triaged". |
+| 4d.5 | Delete the LLM provider (or set the token limit to used), then press "Triage all". | It ends at once: "The report triage stopped after 0 of n findings:" and the reason. |
+| 4d.6 | Scan the same code again (B5), then "Triage all". | Only the new findings are triaged; the known ones keep their verdicts. |
+| 4d.7 | Restart the control plane while a report triage runs. | The report shows "Interrupted by a restart of the service"; "Triage all" works again. |
+| 4d.8 | As a Viewer. | The progress is shown, but no "Triage all" or Stop button. |
 
 ### 2.5 Triage and activity log (steps 5, 7, 8)
 
