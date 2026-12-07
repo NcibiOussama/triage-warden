@@ -143,3 +143,15 @@ def test_a_dynamic_scan_finding_shows_its_request_inside_the_markers():
     assert "evidence in the answer" not in inside
     assert "(no file: dynamic scan)" in inside
     assert "This finding comes from a dynamic scan" in prompt.system
+
+
+def test_a_dynamic_scan_finding_with_its_handler_says_where_the_code_comes_from():
+    prompt = build_prompt(
+        **FINDING,
+        web={"method": "GET", "url": "https://a.test/users?name=x", "param": "name"},
+    )
+
+    handler = "UserRepository.java:88 (the method that handles this URL, found by its route)"
+    assert handler in prompt.user
+    assert SNIPPET in prompt.user
+    assert "follow the parameter in it" in prompt.system

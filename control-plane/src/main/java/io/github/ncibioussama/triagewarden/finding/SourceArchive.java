@@ -57,6 +57,17 @@ class SourceArchive {
 	 * @return the content of the wanted files that were found, by wanted path
 	 */
 	Map<String, String> read(InputStream zip, Set<String> wantedPaths) {
+		return read(zip, wantedPaths, null);
+	}
+
+	/**
+	 * @param routes when not null, every other code file is offered to it
+	 * (roadmap B8b); the files that declare routes are kept too, under their
+	 * name in the archive
+	 * @return the content of the wanted files that were found, by wanted
+	 * path, and of the files with routes
+	 */
+	Map<String, String> read(InputStream zip, Set<String> wantedPaths, RouteIndex routes) {
 		Map<String, String> found = new LinkedHashMap<>();
 		byte[] buffer = new byte[8192];
 		long totalBytes = 0;
@@ -68,7 +79,10 @@ class SourceArchive {
 					throw FindingException.invalid("source_too_large");
 				}
 				String wanted = entry.isDirectory() ? null : match(entry.getName(), wantedPaths, found);
-				ByteArrayOutputStream content = wanted == null ? null : new ByteArrayOutputStream();
+				String routeFile = wanted == null && !entry.isDirectory() && routes != null
+						&& routes.wants(normalize(entry.getName())) ? normalize(entry.getName()) : null;
+				ByteArrayOutputStream content = wanted == null && routeFile == null ? null
+						: new ByteArrayOutputStream();
 				int read;
 				while ((read = archive.read(buffer)) != -1) {
 					totalBytes += read;
@@ -88,7 +102,12 @@ class SourceArchive {
 					String text = content.toString(StandardCharsets.UTF_8);
 					// A NUL character means a binary file, not source code.
 					if (text.indexOf('\0') == -1) {
-						found.put(wanted, text);
+						if (wanted != null) {
+							found.put(wanted, text);
+						}
+						else if (routes.offer(routeFile, text)) {
+							found.putIfAbsent(routeFile, text);
+						}
 					}
 				}
 			}

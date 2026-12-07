@@ -80,8 +80,10 @@ request, the parameter, what the scanner sent (the attack) and what it saw in \
 the answer (the evidence). Decide from the evidence whether the attack \
 worked: for example, a database error right after a quote, or the script that \
 was sent coming back unescaped. A missing header or a version number is a \
-true positive only if the evidence shows it. When no code is shown and the \
-evidence alone does not prove it, answer "needs_review".
+true positive only if the evidence shows it. When code is shown, it is the \
+method that handles the URL: follow the parameter in it, as for a code \
+finding. When no code is shown and the evidence alone does not prove it, \
+answer "needs_review".
 
 """
 
@@ -139,6 +141,9 @@ def build_prompt(
     location = file_path or ("(no file: dynamic scan)" if web else "(unknown file)")
     if file_path and start_line:
         location = f"{file_path}:{start_line}"
+    if web and file_path:
+        # Roadmap B8b: Triage Warden found this code from the URL's route.
+        location += " (the method that handles this URL, found by its route)"
     user = (
         f"<finding-{nonce}>\n"
         f"rule: {rule_id}\n"

@@ -192,9 +192,14 @@ class ScanService implements Findings {
 
 		List<SourceFile> files = new ArrayList<>();
 		Map<String, String> read = Map.of();
+		// Roadmap B8b: DAST alerts have a URL and no file. With the source
+		// code, the routes it declares say which method handles each URL.
+		List<Finding> alerts = rows.stream().filter((row) -> row.getWeb() != null && row.getFilePath() == null).toList();
+		RouteIndex routes = sourceZip != null && !alerts.isEmpty() ? new RouteIndex() : null;
+		Map<String, Object> routeCounts = null;
 		if (sourceZip != null) {
 			try {
-				read = archive.read(sourceZip, paths);
+				read = archive.read(sourceZip, paths, routes);
 			}
 			catch (FindingException ex) {
 				if (!lenient) {
@@ -202,8 +207,23 @@ class ScanService implements Findings {
 				}
 				read = Map.of();
 			}
+			if (routes != null) {
+				int linked = 0;
+				for (Finding alert : alerts) {
+					Optional<RouteIndex.Route> handler = routes.match(alert.getWeb().method(), alert.getWeb().url());
+					if (handler.isPresent()) {
+						alert.handledBy(handler.get().file(), handler.get().startLine(), handler.get().endLine());
+						paths.add(handler.get().file());
+						linked++;
+					}
+				}
+				routeCounts = Map.<String, Object>of("routes", routes.size(), "linked", linked, "alerts", alerts.size());
+			}
 			for (Map.Entry<String, String> file : read.entrySet()) {
-				files.add(new SourceFile(UUID.randomUUID(), scan.getId(), file.getKey(), file.getValue()));
+				// Only the files a finding points to: not every file with routes.
+				if (paths.contains(file.getKey())) {
+					files.add(new SourceFile(UUID.randomUUID(), scan.getId(), file.getKey(), file.getValue()));
+				}
 			}
 		}
 		scan.setSourceFiles(files.size());
@@ -218,6 +238,9 @@ class ScanService implements Findings {
 		sources.saveAll(files);
 		findings.flush();
 		tracker.announce(scan.getId(), earlier);
+		if (routeCounts != null) {
+			activity.record(scan.getId(), null, Level.INFO, "import.routes", routeCounts);
+		}
 		if (filtered) {
 			activity.record(scan.getId(), null, Level.INFO, "scan.theme",
 					Map.of("theme", theme.key(), "kept", rows.size(), "total", all));

@@ -183,7 +183,8 @@ td code {
   overflow-wrap: anywhere;
 }
 
-.web-param {
+.web-param,
+.web-handler {
   display: block;
 }
 

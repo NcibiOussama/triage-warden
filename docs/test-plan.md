@@ -80,6 +80,7 @@ The main Spring test classes, by feature:
 | GitLab connection (B4b) | `GitLabConnectionTests` (a fake GitLab: token scopes, private addresses, encrypted storage, revoked token) |
 | Theme scans (B7a) | `ThemeCatalogTests` (lists, items, classes from each scanner's tags), `ThemeScanApiTests` (filter, grouping, unknown theme, same-theme comparison); agent prompt in `agent-runtime/tests/test_prompt.py` |
 | DAST import (B8a) | `ZapParserTests` (alerts, HTML to text, unsafe ids and methods, limits, same path), `DastImportApiTests` (request stored encrypted, theme, next scan); agent prompt in `agent-runtime/tests/test_prompt.py` and `test_triage.py` |
+| Route index (B8b) | `RouteIndexTests` (Spring, NestJS, Express, Flask and FastAPI routes, prefixes, ties, skipped folders), `DastImportApiTests` (an alert points to its handler; only that file is kept) |
 | Our LLM rules (B7b) | `opengrep test` on `scan-worker/rules/` in the image build (each rule: lines that must and must not be found), `scan-worker/tests/test_rules.py` (test file and tags present), `ThemeCatalogTests` (an LLM tag goes under its item) |
 
 Evaluation (not in the pipeline): `evals/run_eval.py` on the OWASP
@@ -255,6 +256,7 @@ Report → Traditional JSON).
 | 4h.3 | Triage one alert. | A verdict; the reason talks about the evidence. Without code, a weak evidence gives "Needs review". |
 | 4h.4 | Import the same report again. | "0 new, 0 gone"; verdicts are kept. |
 | 4h.5 | Import a JSON file that is not a report. | "This file is not a SARIF report or a ZAP JSON report." |
+| 4h.6 | Import the ZAP report again with a zip of the site's source code. | Alerts on URLs of the code show "Handled by File.java:42"; the activity log says how many alerts point to a method. A triage reason talks about that code. |
 
 ### 2.5 Triage and activity log (steps 5, 7, 8)
 
