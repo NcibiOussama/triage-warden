@@ -24,11 +24,33 @@ Every download is pinned and checked against its SHA-256 (see `Dockerfile`):
 |---|---|---|
 | Opengrep 2.1.0 | LGPL-2.1 | weaknesses in the code |
 | GitLab SAST rules 2.10.2 (MIT folders only) | MIT | the rules Opengrep uses |
+| Our own rules, in `rules/` | MIT | risks the GitLab rules miss: the OWASP Top 10 for LLM Applications (Python, JavaScript, TypeScript) |
 | Trivy 0.77.0 and its vulnerability database | Apache-2.0 | vulnerable dependencies, risky configuration, secrets (masked) |
 
 Semgrep's own rules are not used: their licence forbids offering them as a
 hosted service. The database and the rules are as fresh as the image:
 rebuild it to update them.
+
+## Our own rules
+
+Each rule file in `rules/<language>/` has a code file with the same name.
+Lines after `# ruleid: <id>` must be found; lines after `# ok: <id>` must
+not. The image build runs `opengrep test` on them and stops if one fails.
+Every rule carries a `cwe` and an `owasp` tag such as `LLM01:2025-Prompt
+Injection`: the control plane groups findings by those tags. The code files
+hold planted flaws, so the project's own Semgrep scan skips `rules/`.
+
+| Rule | Item | Finds |
+|---|---|---|
+| `llm01-user-input-in-system-prompt` | LLM01 | request text in the system prompt (taint) |
+| `llm03-remote-model-code`, `llm03-unsafe-model-file` | LLM03 | `trust_remote_code=True` without a pinned revision; `torch.load` without `weights_only=True` |
+| `llm05-model-output-executed` | LLM05 | model output reaching eval, a shell, SQL text or HTML (taint) |
+| `llm06-agent-with-dangerous-tools` | LLM06 | agents with shell, Python or "dangerous" tools |
+| `llm07-secret-in-system-prompt` | LLM07 | a password, key or token written in the system prompt |
+| `llm10-no-output-limit` | LLM10 | model calls with no answer length limit |
+
+LLM02, LLM04, LLM08 and LLM09 have no rule: they depend on data and design
+more than on a line of code, so the agent's checklist covers them.
 
 ## Test it
 

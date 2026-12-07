@@ -57,6 +57,19 @@ class ThemeCatalogTests {
 	}
 
 	@Test
+	void groupsTheFindingsOfOurOwnLlmRulesUnderTheirItem() {
+		// The tags our Opengrep rules write (roadmap B7b), as the scanner gives them.
+		Set<String> injection = SarifParser.classes(JsonMapper.builder().build().readTree("""
+				{"tags":["CWE-1427","OWASP-LLM01:2025-Prompt Injection","security"]}"""));
+		Set<String> output = Set.of("CWE-1426", "OWASP-LLM05:2025");
+		ThemeCatalog.Theme llm = catalog.find("owasp-llm-top10-2025").orElseThrow();
+
+		assertThat(injection).containsExactlyInAnyOrder("CWE-1427", "OWASP-LLM01:2025");
+		assertThat(llm.itemsOf(injection)).extracting(ThemeCatalog.Item::id).containsExactly("LLM01");
+		assertThat(llm.itemsOf(output)).extracting(ThemeCatalog.Item::id).containsExactly("LLM05");
+	}
+
+	@Test
 	void readsTheClassesFromTheTagsOfEachScanner() {
 		String sarif = """
 				{"runs":[{"tool":{"driver":{"name":"t","rules":[

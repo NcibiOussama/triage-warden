@@ -5,6 +5,8 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# rules/ holds sample code with planted flaws, for the rule tests.
+extend-exclude = ["rules"]
 
 [tool.ruff.lint]
 # E/F: errors, I: import order, B: likely bugs, S: security (Bandit rules).

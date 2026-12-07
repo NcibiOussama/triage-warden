@@ -25,6 +25,10 @@ RUN chmod 0755 /tools/opengrep \
     && tar -xzf rules.tar.gz \
     && /tools/trivy fs --cache-dir /trivy-cache --download-db-only --no-progress --quiet
 
+# Our own rules for risks GitLab's rules do not cover, such as the OWASP Top
+# 10 for LLM Applications (roadmap B7b).
+COPY rules/ /tmp/tw-rules/
+
 # Only the MIT rule folders: the "rules/" folder of that repository holds
 # rules under other licences (LGPL, CC), which we leave out.
 WORKDIR /tmp/sast-rules-v2.10.2
@@ -35,6 +39,13 @@ RUN mkdir -p /rules \
        done \
     # One rule has a pattern that Opengrep cannot read (C#, "(...) => true;").
     && rm /rules/csharp/crypto/rule-CertificateValidationDisabled.yml \
+    # Our own rules (roadmap B7b), tested first: each rule file has a code
+    # file next to it, marked "ruleid" (must be found) and "ok" (must not).
+    && /tools/opengrep test /tmp/tw-rules \
+    && for lang in python javascript; do \
+         mkdir -p "/rules/triagewarden/$lang" \
+         && cp /tmp/tw-rules/"$lang"/*.yml "/rules/triagewarden/$lang/" ; \
+       done \
     # Every rule must load: Opengrep exits with an error otherwise.
     && mkdir /tmp/empty \
     && /tools/opengrep scan --config /rules --json --quiet /tmp/empty > /dev/null

@@ -1,0 +1,20 @@
+# Semgrep's own default list (a .semgrepignore file replaces it).
+node_modules/
+build/
+dist/
+vendor/
+.env/
+.venv/
+.tox/
+*.min.js
+.npm/
+.yarn/
+test/
+tests/
+*_test.go
+.semgrep
+.semgrep_logs/
+
+# Sample code with planted flaws, used only to test our own scanner rules
+# (roadmap B7b). It is never run.
+scan-worker/rules/

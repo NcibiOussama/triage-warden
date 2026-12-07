@@ -1,0 +1,36 @@
+# Triage Warden rule (MIT). Roadmap B7b: OWASP Top 10 for LLM Applications.
+rules:
+  - id: llm01-user-input-in-system-prompt
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Text from the request reaches the system prompt (the model's
+      instructions). A user can then write instructions the model obeys:
+      prompt injection. Keep user text in a "user" message only, and keep the
+      system prompt fixed.
+    metadata:
+      shortDescription: "User input in the system prompt of an LLM"
+      cwe: "CWE-1427"
+      category: "security"
+      owasp:
+        - "LLM01:2025-Prompt Injection"
+      security-severity: "High"
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.headers
+          - pattern: await $REQ.json()
+          - pattern: await $REQ.formData()
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: '{..., role: "system", ..., content: $X, ...}'
+              - pattern: '{..., content: $X, ..., role: "system", ...}'
+              - pattern: '$C.messages.create({..., system: $X, ...})'
+              - pattern: '$C.responses.create({..., instructions: $X, ...})'
+              - pattern: '$GEN({..., system: $X, ...})'
+              - pattern: new SystemMessage($X)
+          - focus-metavariable: $X
