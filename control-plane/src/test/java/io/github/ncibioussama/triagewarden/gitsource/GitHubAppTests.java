@@ -21,7 +21,7 @@ class GitHubAppTests {
 	void readsTheKeyAsGitHubGivesItAndSignsAValidToken() throws Exception {
 		KeyPair key = rsa();
 		// GitHub's download is PKCS#1 ("BEGIN RSA PRIVATE KEY").
-		String pem = "-----BEGIN RSA PRIVATE KEY-----\n"
+		String pem = "-----BEGIN RSA PRIVATE KEY-----\n" // gitleaks:allow (a key made in the test)
 				+ Base64.getMimeEncoder().encodeToString(pkcs1(key.getPrivate().getEncoded()))
 				+ "\n-----END RSA PRIVATE KEY-----\n";
 		GitHubApp app = app(pem);

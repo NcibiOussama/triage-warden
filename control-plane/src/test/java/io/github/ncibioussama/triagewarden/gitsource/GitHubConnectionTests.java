@@ -267,7 +267,7 @@ class GitHubConnectionTests {
 
 	/** The key as PKCS#8 PEM, with "\n" written as two characters, as in an environment variable. */
 	private static String pem(KeyPair key) {
-		String pem = "-----BEGIN PRIVATE KEY-----\n"
+		String pem = "-----BEGIN PRIVATE KEY-----\n" // gitleaks:allow (a key made in the test)
 				+ Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII))
 					.encodeToString(key.getPrivate().getEncoded())
 				+ "\n-----END PRIVATE KEY-----\n";

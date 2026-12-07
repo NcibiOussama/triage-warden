@@ -6,3 +6,8 @@
 # A made-up API key in a test of the settings module. The test proves that a
 # key is stored encrypted and never returned by the API.
 34927eeba504160e0a016c650c165632a51096f3:control-plane/src/test/java/io/github/ncibioussama/triagewarden/settings/LlmProviderApiTests.java:generic-api-key:27
+
+# "BEGIN PRIVATE KEY" headers in the GitHub App tests (B4a). The keys are
+# generated in memory while the test runs; nothing secret is in the file.
+a4b28a2c4ad673799504284de8e8e5f18a8086d9:control-plane/src/test/java/io/github/ncibioussama/triagewarden/gitsource/GitHubAppTests.java:private-key:24
+a4b28a2c4ad673799504284de8e8e5f18a8086d9:control-plane/src/test/java/io/github/ncibioussama/triagewarden/gitsource/GitHubConnectionTests.java:private-key:270
