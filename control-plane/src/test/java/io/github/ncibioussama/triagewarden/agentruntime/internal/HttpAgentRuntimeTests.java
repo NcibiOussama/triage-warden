@@ -58,7 +58,8 @@ class HttpAgentRuntimeTests {
 
 	private static final AgentRuntime.TriageRequest REQUEST = new AgentRuntime.TriageRequest("session-token", "en",
 			"java.sqli", "SQL built from input", "HIGH", "src/A.java", 12, 12, "String sql = a + b;",
-			"class A {}", "OWASP Top 10 2025, A05 Injection", java.util.List.of("Does input reach the query?"));
+			"class A {}", "OWASP Top 10 2025, A05 Injection", java.util.List.of("Does input reach the query?"),
+			null);
 
 	@Test
 	void sendsTheFindingAndReadsTheVerdict() {

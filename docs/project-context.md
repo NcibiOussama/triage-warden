@@ -240,11 +240,24 @@ be refused. A refusal is reported today as `provider_refused`.
   decide. Example from the benchmark: Semgrep flagged SQL injection in
   `BenchmarkTest01096`, but a `switch` on a constant always sets the value to
   `"bob"`; the model answered false positive, which is correct.
-- **DAST report (planned):** each ZAP alert has a URL, a method, a parameter,
-  an attack and evidence, but no line of code. We match the URL to the
-  controller method that handles it (from a route index of the code), then
-  the agent starts from that method. A SAST finding and a DAST alert on the
-  same code and weakness reinforce each other.
+- **DAST report (B8):** each ZAP alert has a URL, a method, a parameter, an
+  attack and evidence, but no line of code.
+
+  ```
+  ZAP report (Traditional JSON)  site ─ alerts ─ instances
+          │ ZapParser: one finding per instance, HTML → text, cweid → CWE-n
+          ▼
+  finding  rule "zap.40018", no file, web = {GET, url, param, attack, evidence}
+          │ encrypted at rest; tracked by method + path ({id} for ids) + param
+          ▼
+  triage   prompt gets the request inside the markers, and a DAST paragraph:
+           judge from the evidence; "needs_review" when it does not prove it
+  ```
+
+  Done in B8a. Next, B8b matches the URL to the controller method that
+  handles it (a route index of the uploaded code), so the agent starts from
+  that method. Then B8c: a SAST finding and a DAST alert on the same code and
+  weakness are shown together and ranked higher.
 - **Same finding over time (B5):** every scan of a project is compared with
   the earlier ones. A finding is "the same" when its rule, its file and the
   code it flags are the same (line numbers may change). It keeps the newest
@@ -350,6 +363,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-04 | B2 scan workers: scan_job queue, encrypted zip input, worker API under /internal, a locked-down scan-worker container with Opengrep and Trivy, job state and Stop on the Findings page |
 | 2026-12-07 | B7 split in two: B7a theme lists, classes, filter, grouping and checklist now; B7b our own Opengrep rules for the OWASP LLM list next (the GitLab rule set has no LLM tags). Lists are JSON data in the control plane (a new edition = a new file), item names kept in official English, not translated. Classes come only from rule tags matching CWE or OWASP patterns plus three scanner kinds (library, secret, configuration), so a report cannot invent one. A theme scan keeps only matching findings at storage (smaller reports, fewer tokens) and records how many it kept. Every report is grouped by item (OWASP Top 10 2025 when no theme). The item checklist goes in the system prompt, written by us from our lists, only for theme scans, so the benchmark prompt does not change. B5 compares a theme scan only with the last scan of the same theme |
 | 2026-12-07 | B7b our own Opengrep rules (MIT, in `scan-worker/rules/`) for the OWASP Top 10 for LLM Applications: LLM01, 03, 05, 06, 07 and 10, for Python and JavaScript/TypeScript. Tagged like GitLab's rules (cwe + owasp `LLM0x:2025-...`), so B7a groups them with no change. Taint rules where a flow matters (request to system prompt, model output to eval/shell/SQL/HTML). Only clear patterns, to keep false positives low: plain "user input sent to a model" is not flagged, because every chatbot does it. LLM02, 04, 08 and 09 have no rule: the agent's checklist covers them. Each rule has a test file run by `opengrep test` in the image build; the project's own Semgrep scan skips those files (`.semgrepignore`, with Semgrep's default list copied in) |
+| 2026-12-07 | B8 split in three: B8a import ZAP reports and triage them from the request and evidence; B8b route index (URL to controller method); B8c SAST and DAST together. ZAP's Traditional JSON report is read (the format every ZAP version writes), through the same upload as SARIF, recognised by its "site" list. One finding per alert instance, rule id "zap.<alertRef>" (safe characters only), CWE from cweid so theme scans work, riskcode 3/2/1/0 to high/medium/low/low. The URL, parameter, attack and evidence are the client's data: encrypted with the organisation key; the method stays plain. URLs are only shown as text, never opened or linked. B5 tracks an alert by method + path (ids turned into {id}, host and query dropped) + parameter, because attacks and hosts change between scans. The DAST paragraph is added to the system prompt only for DAST findings, so code findings and the benchmark keep the same prompt |
 | 2026-12-07 | The side bar stays fixed while the page scrolls (sticky, full screen height, scrolls on its own if the screen is short), so Settings and Sign out are always visible. On narrow screens it is still a top bar that scrolls away |
 | 2026-12-02 | B1 projects: project table, reports per project, Projects page and a project picker on Findings |
 | 2026-12-02 | D1c part 2: levels enforced in triage, "Accept the risk" for admins, "Unverified model" on verdicts. D1a to D1c done |

@@ -343,7 +343,7 @@ class ScanService implements Findings {
 					finding.getSnippet(), source,
 					item.map((found) -> theme.list().title() + " " + theme.list().edition() + ", " + found.id() + " "
 							+ found.title()).orElse(null),
-					item.map(ThemeCatalog.Item::checklist).orElse(List.of()));
+					item.map(ThemeCatalog.Item::checklist).orElse(List.of()), finding.getWeb());
 		});
 	}
 

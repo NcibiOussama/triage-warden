@@ -23,6 +23,16 @@ class Health(BaseModel):
     version: str
 
 
+class WebRequest(BaseModel):
+    """Roadmap B8: what a dynamic scanner (ZAP) sent and saw. Text from the report."""
+
+    method: str | None = Field(default=None, max_length=10)
+    url: str | None = Field(default=None, max_length=2000)
+    param: str | None = Field(default=None, max_length=300)
+    attack: str | None = Field(default=None, max_length=2000)
+    evidence: str | None = Field(default=None, max_length=2000)
+
+
 class TriageRequest(BaseModel):
     """One finding to triage. The control plane sends the names in camelCase."""
 
@@ -45,6 +55,8 @@ class TriageRequest(BaseModel):
     checklist: list[Annotated[str, Field(max_length=300)]] = Field(
         default_factory=list, max_length=10
     )
+    # Roadmap B8: the request of a dynamic scan; None for a code scan.
+    web: WebRequest | None = None
 
 
 class TriageResponse(Verdict):
@@ -86,6 +98,7 @@ def triage(request: TriageRequest, gateway: Annotated[LlmGateway, Depends(get_ga
         language=request.language,
         focus=request.focus,
         checklist=request.checklist,
+        web=request.web.model_dump() if request.web else None,
     )
     try:
         answer = gateway.complete(

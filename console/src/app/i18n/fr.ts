@@ -400,8 +400,8 @@ export const fr: Record<MessageKey, string> = {
   'findings.scan.sending': 'Envoi',
   'findings.error.noZip': "Choisissez d'abord un zip de votre code source.",
   'findings.import.help':
-    'Un fichier SARIF, le format que Semgrep et la plupart des scanners peuvent produire. 10 Mo maximum.',
-  'findings.import.file': 'Fichier SARIF',
+    'Un fichier SARIF, le format que Semgrep et la plupart des scanners peuvent produire, ou un rapport OWASP ZAP en JSON (Report → Traditional JSON). 10 Mo maximum.',
+  'findings.import.file': 'Rapport SARIF ou ZAP',
   'findings.import.source': 'Code source (facultatif)',
   'findings.import.sourceHelp':
     "Un zip du projet analysé. Avec lui, le modèle voit le code autour de chaque résultat au lieu d'une seule ligne. 50 Mo maximum.",
@@ -443,7 +443,11 @@ export const fr: Record<MessageKey, string> = {
   'findings.previous': 'Précédent',
   'findings.next': 'Suivant',
   'findings.error.noFile': "Choisissez d'abord un fichier.",
-  'findings.error.not_sarif': "Ce fichier n'est pas un rapport SARIF.",
+  'findings.error.not_sarif': "Ce fichier n'est ni un rapport SARIF ni un rapport ZAP en JSON.",
+  'findings.web.param': 'Paramètre : {param}',
+  'findings.web.details': 'Attaque et preuve',
+  'findings.web.attack': 'Envoyé par le scanner',
+  'findings.web.evidence': 'Vu dans la réponse',
   'findings.error.too_many_findings':
     'Ce rapport contient plus de 5 000 résultats. Découpez-le et importez les parties.',
   'findings.error.file_too_large': 'Ce fichier dépasse 10 Mo.',

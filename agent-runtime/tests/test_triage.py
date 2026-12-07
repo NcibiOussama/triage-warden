@@ -180,6 +180,8 @@ def test_reports_a_gateway_that_does_not_answer():
         {"message": "x" * 2001},
         {"startLine": 0},
         {"sourceContent": "x" * 600_001},
+        {"web": {"url": "x" * 2001}},
+        {"web": {"evidence": "x" * 2001}},
     ],
 )
 def test_refuses_a_request_outside_the_limits(client, control_plane, change):
@@ -187,3 +189,25 @@ def test_refuses_a_request_outside_the_limits(client, control_plane, change):
 
     assert response.status_code == 422
     assert control_plane.requests == []
+
+
+def test_sends_the_request_of_a_dynamic_scan_as_data(client, control_plane):
+    """Roadmap B8: a ZAP alert has a request instead of code."""
+    web = {
+        "method": "GET",
+        "url": "https://shop.test/api/products?sort=name",
+        "param": "sort",
+        "attack": "name' OR '1'='1",
+        "evidence": "You have an error in your SQL syntax",
+    }
+    dast = {**REQUEST, "ruleId": "zap.40018", "snippet": None, "filePath": None, "web": web}
+
+    response = client.post("/triage", json=dast)
+
+    assert response.status_code == 200
+    body = json.loads(control_plane.requests[0].content)
+    assert "request: GET https://shop.test/api/products?sort=name" in body["user"]
+    assert "evidence in the answer: You have an error in your SQL syntax" in body["user"]
+    assert "This finding comes from a dynamic scan" in body["system"]
+    # The text of the report stays in the data, between the markers.
+    assert "OR '1'='1" not in body["system"]

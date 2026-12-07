@@ -126,7 +126,8 @@ class FindingTracker {
 		List<Finding> ordered = new ArrayList<>(rows);
 		ordered.sort(Comparator.comparing((Finding f) -> f.getFilePath() == null ? "" : f.getFilePath())
 			.thenComparing((Finding f) -> f.getStartLine() == null ? 0 : f.getStartLine())
-			.thenComparing(Finding::getRuleId));
+			.thenComparing(Finding::getRuleId)
+			.thenComparing(FindingTracker::webKey));
 		Map<String, String[]> lines = new HashMap<>();
 		Map<String, Integer> occurrences = new HashMap<>();
 		Map<Finding, String> result = new IdentityHashMap<>();
@@ -145,6 +146,9 @@ class FindingTracker {
 	 * report's snippet, else only the line number.
 	 */
 	static String code(Finding finding, Map<String, String> sources, Map<String, String[]> cache) {
+		if (finding.getWeb() != null) {
+			return webKey(finding);
+		}
 		String content = finding.getFilePath() == null ? null : sources.get(finding.getFilePath());
 		Integer start = finding.getStartLine();
 		if (content != null && start != null && start >= 1) {
@@ -162,6 +166,49 @@ class FindingTracker {
 		}
 		return "line:" + start;
 	}
+
+	/**
+	 * A DAST alert (roadmap B8) is the same when the method, the path and the
+	 * parameter are the same. The host (staging or production), the query
+	 * values and the ids in the path ("/users/42") may change between scans;
+	 * the attack and the evidence change too.
+	 */
+	static String webKey(Finding finding) {
+		Findings.WebRequest web = finding.getWeb();
+		if (web == null) {
+			return "";
+		}
+		return "web:" + (web.method() == null ? "" : web.method()) + " " + path(web.url()) + " "
+				+ (web.param() == null ? "" : web.param());
+	}
+
+	static String path(String url) {
+		if (url == null) {
+			return "";
+		}
+		String path = url;
+		int scheme = path.indexOf("://");
+		if (scheme >= 0) {
+			int slash = path.indexOf('/', scheme + 3);
+			path = slash < 0 ? "/" : path.substring(slash);
+		}
+		int end = path.length();
+		for (char stop : new char[] { '?', '#', ';' }) {
+			int at = path.indexOf(stop);
+			if (at >= 0 && at < end) {
+				end = at;
+			}
+		}
+		path = path.substring(0, end);
+		String even = java.util.Arrays.stream(path.split("/", -1))
+			.map((segment) -> ID_SEGMENT.matcher(segment).matches() ? "{id}" : segment)
+			.collect(java.util.stream.Collectors.joining("/"));
+		return even.isEmpty() ? "/" : even;
+	}
+
+	/** A number, a UUID or a long hexadecimal id. */
+	private static final java.util.regex.Pattern ID_SEGMENT = java.util.regex.Pattern
+		.compile("\\d+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{16,}");
 
 	static String normalise(String code) {
 		StringBuilder out = new StringBuilder();

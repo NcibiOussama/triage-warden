@@ -23,12 +23,19 @@ public interface AgentRuntime {
 	 */
 	record TriageRequest(String sessionToken, String language, String ruleId, String message, String severity,
 			String filePath, Integer startLine, Integer endLine, String snippet, String sourceContent, String focus,
-			java.util.List<String> checklist) {
+			java.util.List<String> checklist, Web web) {
 
 		@Override
 		public String toString() {
 			return "TriageRequest[ruleId=" + ruleId + ", sessionToken=<hidden>]";
 		}
+	}
+
+	/**
+	 * The request of a dynamic scan (roadmap B8): what the scanner sent to the
+	 * running application and saw in its answer. Texts from the report.
+	 */
+	record Web(String method, String url, String param, String attack, String evidence) {
 	}
 
 	/**

@@ -401,8 +401,8 @@ export const en = {
   'findings.scan.sending': 'Sending',
   'findings.error.noZip': 'Choose a zip of your source code first.',
   'findings.import.help':
-    'A SARIF file, the format that Semgrep and most scanners can produce. Maximum 10 MB.',
-  'findings.import.file': 'SARIF file',
+    'A SARIF file, the format that Semgrep and most scanners can produce, or an OWASP ZAP report in JSON (Report → Traditional JSON). Maximum 10 MB.',
+  'findings.import.file': 'SARIF or ZAP report',
   'findings.import.source': 'Source code (optional)',
   'findings.import.sourceHelp':
     'A zip of the scanned project. With it, the model sees the code around each finding instead of one line. Maximum 50 MB.',
@@ -442,7 +442,11 @@ export const en = {
   'findings.previous': 'Previous',
   'findings.next': 'Next',
   'findings.error.noFile': 'Choose a file first.',
-  'findings.error.not_sarif': 'This file is not a SARIF report.',
+  'findings.error.not_sarif': 'This file is not a SARIF report or a ZAP JSON report.',
+  'findings.web.param': 'Parameter: {param}',
+  'findings.web.details': 'Attack and evidence',
+  'findings.web.attack': 'Sent by the scanner',
+  'findings.web.evidence': 'Seen in the answer',
   'findings.error.too_many_findings':
     'This report has more than 5,000 findings. Split it and import the parts.',
   'findings.error.file_too_large': 'This file is larger than 10 MB.',

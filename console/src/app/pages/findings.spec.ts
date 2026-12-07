@@ -755,6 +755,40 @@ describe('FindingsPage', () => {
     expect(element.querySelector('.looked-for')!.textContent).toContain('Looked for: OWASP Top 10 2025: A05 Injection.');
   });
 
+  it('shows the request of a ZAP alert as text, with its attack and evidence', async () => {
+    const zap = {
+      ...FINDINGS,
+      items: [
+        {
+          id: 'z',
+          ruleId: 'zap.40012',
+          message: 'Cross Site Scripting (Reflected)',
+          severity: 'HIGH',
+          filePath: null,
+          startLine: null,
+          web: {
+            method: 'GET',
+            url: 'https://shop.example.test/search?q=x',
+            param: 'q',
+            attack: '<script>alert(1)</script>',
+            evidence: '<script>alert(1)</script>',
+          },
+        },
+      ],
+      total: 1,
+    };
+    await loaded([{ ...SCAN, tool: 'ZAP 2.16.1' }], zap);
+
+    expect(element.querySelector('.web-url')!.textContent).toContain('GET https://shop.example.test/search?q=x');
+    expect(element.querySelector('.web-param')!.textContent).toContain('Parameter: q');
+    // The client's address is not a link, and the attack is text, not HTML.
+    expect(element.querySelector('table a[href*="shop.example.test"]')).toBeNull();
+    expect(element.querySelector('table script')).toBeNull();
+    const texts = [...element.querySelectorAll('.web-text')].map((pre) => pre.textContent);
+    expect(texts).toEqual(['<script>alert(1)</script>', '<script>alert(1)</script>']);
+    expect(element.textContent).not.toContain('No location');
+  });
+
   it('sends nothing about a theme when everything is wanted', async () => {
     await loaded([]);
     pick(new File(['PK'], 'code.zip'), '#code-zip');
