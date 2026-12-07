@@ -1,5 +1,13 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { FileDrop } from '../ui/file-drop';
@@ -117,6 +125,7 @@ const SEVERITIES: readonly { severity: Severity; label: MessageKey; badge: strin
 })
 export class FindingsPage {
   private readonly http = inject(HttpClient);
+  private readonly injector = inject(Injector);
   /** Viewers read; reviewers and up import, triage and delete. */
   private readonly auth = inject(AuthService);
   protected readonly canReview = computed(() => this.auth.can('REVIEWER'));
@@ -321,6 +330,73 @@ export class FindingsPage {
         this.loadScans(id);
       }, JOB_POLL_MS);
     }
+  }
+
+  /** How findings are added: the platform scans a zip (B3), or a scanner report is imported. */
+  protected readonly addTabs: readonly { id: 'scan' | 'import'; label: MessageKey }[] = [
+    { id: 'scan', label: 'findings.tab.scan' },
+    { id: 'import', label: 'findings.tab.import' },
+  ];
+  protected readonly addMode = signal<'scan' | 'import'>('scan');
+  protected readonly codeZip = signal<File | null>(null);
+
+  protected chooseMode(mode: 'scan' | 'import'): void {
+    this.addMode.set(mode);
+    this.error.set(null);
+  }
+
+  /** Arrow keys, Home and End move between the two tabs (WAI-ARIA tabs pattern). */
+  protected onTabKey(event: KeyboardEvent): void {
+    const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+    if (!keys.includes(event.key)) {
+      return;
+    }
+    event.preventDefault();
+    const next =
+      event.key === 'Home' ? 'scan'
+      : event.key === 'End' ? 'import'
+      : this.addMode() === 'scan' ? 'import'
+      : 'scan';
+    this.chooseMode(next);
+    afterNextRender(() => document.getElementById(`add-tab-${next}`)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Sends a zip of source code; the platform runs the scanners on it (roadmap B2, B3). */
+  protected scanCode(event: Event): void {
+    event.preventDefault();
+    if (this.importing()) {
+      return;
+    }
+    const zip = this.codeZip();
+    if (!zip) {
+      this.error.set('findings.error.noZip');
+      return;
+    }
+    // Checked here to answer fast; the server checks the size again.
+    if (zip.size > MAX_SOURCE_BYTES) {
+      this.error.set('findings.error.source_file_too_large');
+      return;
+    }
+    const body = new FormData();
+    body.append('source', zip, zip.name);
+    if (this.projectId()) {
+      body.append('project', this.projectId());
+    }
+    this.importing.set(true);
+    this.error.set(null);
+    this.http.post<Scan>(`${API}/code`, body).subscribe({
+      next: (scan) => {
+        this.importing.set(false);
+        this.codeZip.set(null);
+        this.loadScans(scan.id);
+      },
+      error: (failure: HttpErrorResponse) => {
+        this.importing.set(false);
+        this.error.set(errorKey(failure, 'findings.error.'));
+      },
+    });
   }
 
   protected importFile(event: Event): void {

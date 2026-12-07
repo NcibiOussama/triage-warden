@@ -317,7 +317,16 @@ export const fr: Record<MessageKey, string> = {
   'findings.title': 'Résultats',
   'findings.subtitle':
     'Ce que les scanners ont signalé. Importez un rapport pour voir ses résultats.',
-  'findings.import.title': 'Importer un rapport',
+  'findings.add.title': 'Ajouter des résultats',
+  'findings.add.tabs': 'Comment ajouter des résultats',
+  'findings.tab.scan': 'Analyser mon code',
+  'findings.tab.import': 'Importer un rapport',
+  'findings.scan.file': 'Code source (zip)',
+  'findings.scan.help':
+    "Nous y lançons Opengrep (faiblesses du code) et Trivy (dépendances vulnérables, configuration risquée, secrets), dans un service isolé sans internet. 50 Mo au plus ; le zip est supprimé après l'analyse.",
+  'findings.scan.button': "Lancer l'analyse",
+  'findings.scan.sending': 'Envoi',
+  'findings.error.noZip': "Choisissez d'abord un zip de votre code source.",
   'findings.import.help':
     'Un fichier SARIF, le format que Semgrep et la plupart des scanners peuvent produire. 10 Mo maximum.',
   'findings.import.file': 'Fichier SARIF',

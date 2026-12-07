@@ -267,3 +267,43 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Underline tabs: <div class="tw-tabs" role="tablist"><button class="tw-tab" role="tab"> ---------- */
+.tw-tabs {
+  display: flex;
+  gap: var(--tw-space-6);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--tw-border);
+  scrollbar-width: thin;
+}
+
+.tw-tab {
+  flex: none;
+  margin-bottom: -1px;
+  padding: var(--tw-space-2) 0 var(--tw-space-3);
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--tw-text-muted);
+  font: inherit;
+  font-size: var(--tw-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--tw-transition);
+}
+
+.tw-tab:hover {
+  color: var(--tw-text);
+}
+
+.tw-tab[aria-selected='true'] {
+  border-bottom-color: var(--tw-accent);
+  color: var(--tw-text);
+}
+
+.tw-tab:focus-visible {
+  border-radius: var(--tw-radius-sm);
+  box-shadow: var(--tw-focus-ring);
+  outline: none;
+}
