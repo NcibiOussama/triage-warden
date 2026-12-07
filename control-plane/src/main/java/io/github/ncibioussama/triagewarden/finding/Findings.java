@@ -25,6 +25,17 @@ public interface Findings {
 	void deleteReport(UUID scanId);
 
 	/**
+	 * Published when a scan found weaknesses already known in its project
+	 * (roadmap B5), in the transaction that saves the scan, so the verdicts of
+	 * the earlier findings can be carried over.
+	 *
+	 * @param earlier for each new finding, the earlier findings of the same
+	 * weakness, newest first
+	 */
+	record KnownFindingsFound(UUID scanId, java.util.Map<UUID, List<UUID>> earlier) {
+	}
+
+	/**
 	 * A copy of a finding. Every text in it comes from outside: a scanner
 	 * report or an uploaded archive.
 	 *

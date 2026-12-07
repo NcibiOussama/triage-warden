@@ -40,6 +40,13 @@ class Scan {
 	@Column(name = "source_files")
 	private int sourceFiles;
 
+	/** Compared with the previous finished scan of the project; null without one (roadmap B5). */
+	@Column(name = "new_count")
+	private Integer newCount;
+
+	@Column(name = "gone_count")
+	private Integer goneCount;
+
 	/** How many files the findings point to; not stored. */
 	@jakarta.persistence.Transient
 	private int wanted;
@@ -66,6 +73,19 @@ class Scan {
 			case MEDIUM -> mediumCount++;
 			case LOW -> lowCount++;
 		}
+	}
+
+	void compared(Integer newCount, Integer goneCount) {
+		this.newCount = newCount;
+		this.goneCount = goneCount;
+	}
+
+	Integer getNewCount() {
+		return newCount;
+	}
+
+	Integer getGoneCount() {
+		return goneCount;
 	}
 
 	void setSourceFiles(int sourceFiles) {

@@ -27,6 +27,11 @@ interface FindingRepository extends JpaRepository<Finding, UUID> {
 
 	/** The most serious first, then by file and line, so the order is stable. */
 	Page<Finding> findByScanIdOrderBySeverityRankAscFilePathAscStartLineAscIdAsc(UUID scanId, Pageable pageable);
+
+	/** The tracked weaknesses of a report (roadmap B5). */
+	@org.springframework.data.jpa.repository.Query(
+			"select distinct f.trackedId from Finding f where f.scanId = :scanId and f.trackedId is not null")
+	List<UUID> findTrackedIdsByScanId(UUID scanId);
 }
 
 interface ScanJobRepository extends JpaRepository<ScanJob, UUID> {

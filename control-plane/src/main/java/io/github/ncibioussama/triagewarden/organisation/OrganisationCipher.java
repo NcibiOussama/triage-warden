@@ -53,6 +53,28 @@ public class OrganisationCipher {
 		return AesGcm.decrypt(keys.forDecryption(organisation), aad(organisation), stored);
 	}
 
+	/**
+	 * A keyed hash (HMAC-SHA256) of a value, as 64 hex characters: the same
+	 * value gives the same fingerprint in one organisation, and nothing can be
+	 * learned from it without the organisation's key (a plain hash of a short
+	 * line of code could be guessed). The key is derived from the
+	 * organisation's key, so it is never the encryption key itself.
+	 */
+	public String fingerprint(String value) {
+		UUID organisation = currentOrganisation();
+		try {
+			javax.crypto.Mac derive = javax.crypto.Mac.getInstance("HmacSHA256");
+			derive.init(new javax.crypto.spec.SecretKeySpec(keys.forEncryption(organisation).getEncoded(), "HmacSHA256"));
+			byte[] fingerprintKey = derive.doFinal(("fingerprint:" + organisation).getBytes(StandardCharsets.UTF_8));
+			javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+			mac.init(new javax.crypto.spec.SecretKeySpec(fingerprintKey, "HmacSHA256"));
+			return java.util.HexFormat.of().formatHex(mac.doFinal(value.getBytes(StandardCharsets.UTF_8)));
+		}
+		catch (java.security.GeneralSecurityException ex) {
+			throw new IllegalStateException("HMAC-SHA256 is not available", ex);
+		}
+	}
+
 	public static boolean isEncrypted(String value) {
 		return value != null && value.startsWith(PREFIX);
 	}

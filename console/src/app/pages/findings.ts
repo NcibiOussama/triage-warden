@@ -32,6 +32,9 @@ interface Scan {
   sourceFiles: number;
   /** Set when the platform ran the scanners on the code (roadmap B2). */
   job: ScanJob | null;
+  /** Against the previous scan of the project (roadmap B5); null when there is none. */
+  newCount?: number | null;
+  goneCount?: number | null;
 }
 
 type JobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'TIMED_OUT' | 'CANCELLED';
@@ -51,6 +54,8 @@ interface Finding {
   severity: Severity;
   filePath: string | null;
   startLine: number | null;
+  /** Found in an earlier scan of the same project (roadmap B5). */
+  seenBefore?: boolean;
 }
 
 type Verdict = 'TRUE_POSITIVE' | 'FALSE_POSITIVE' | 'NEEDS_REVIEW';
@@ -68,6 +73,8 @@ interface Triage {
   modelLevel?: string | null;
   /** The newest review of this verdict by a person, or null. */
   review: Review | null;
+  /** The verdict comes from the same finding in an earlier scan (roadmap B5). */
+  carriedOver?: boolean;
 }
 
 type Decided = 'TRUE_POSITIVE' | 'FALSE_POSITIVE';

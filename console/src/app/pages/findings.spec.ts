@@ -534,6 +534,38 @@ describe('FindingsPage', () => {
     expect(firstRow().querySelector('.unverified')!.textContent).toContain('Unverified model');
   });
 
+  it('compares a report with the previous scan and marks new findings', async () => {
+    const findings = {
+      ...FINDINGS,
+      items: FINDINGS.items.map((item, index) => ({ ...item, seenBefore: index === 1 })),
+    };
+    await loaded([{ ...SCAN, newCount: 1, goneCount: 3 }], findings);
+
+    expect(element.querySelector('.compared')!.textContent).toContain(
+      'Since the previous scan of this project: 1 new, 1 already known, 3 gone.',
+    );
+    const rows = element.querySelectorAll('tbody tr');
+    expect(rows[0].querySelector('.new')!.textContent).toContain('New');
+    expect(rows[1].querySelector('.new')).toBeNull();
+  });
+
+  it('does not mark findings as new in the first scan of a project', async () => {
+    await loaded([{ ...SCAN, newCount: null, goneCount: null }]);
+
+    expect(element.querySelector('.compared')).toBeNull();
+    expect(element.querySelector('.new')).toBeNull();
+  });
+
+  it('says when a verdict was kept from an earlier scan', async () => {
+    const verdict = {
+      findingId: 'a', verdict: 'FALSE_POSITIVE', confidence: 80, reason: 'r', model: 'm',
+      contextKind: 'method', contextLines: 10, review: null, carriedOver: true,
+    };
+    await loaded([SCAN], FINDINGS, [verdict]);
+
+    expect(firstRow().querySelector('.carried')!.textContent).toContain('Kept from an earlier scan');
+  });
+
   it('shows the reports of the chosen project, and imports into it', async () => {
     http.expectOne('/api/projects').flush([{ id: 'p1', name: 'payments-api' }]);
     http.expectOne({ method: 'GET', url: API }).flush([SCAN]);

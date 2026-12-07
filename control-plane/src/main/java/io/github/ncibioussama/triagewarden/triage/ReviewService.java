@@ -63,7 +63,7 @@ class ReviewService {
 				insert into verdict_review (finding_id, verdict_at, provider_name, model, model_verdict, confidence,
 				                            correct_verdict, reviewer_subject, reviewer_name)
 				values (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-				findingId, Timestamp.from(verdict.createdAt()), verdict.providerName(), verdict.model(),
+				verdict.originFindingId(), Timestamp.from(verdict.createdAt()), verdict.providerName(), verdict.model(),
 				verdict.verdict().name(), verdict.confidence(), correctVerdict.name(), reviewerSubject(), reviewer);
 		boolean confirmed = verdict.verdict() == correctVerdict;
 		audit.record("verdict.reviewed", verdict.model(), Map.of("finding", findingId.toString(), "verdict",
@@ -77,21 +77,25 @@ class ReviewService {
 		if (verdicts.isEmpty()) {
 			return reviews;
 		}
-		Map<UUID, TriageResult.TriageView> byFinding = new HashMap<>();
-		verdicts.forEach((verdict) -> byFinding.put(verdict.findingId(), verdict));
+		// Reviews are kept against the finding the model looked at, so a verdict
+		// carried over from an earlier scan keeps its review (roadmap B5).
+		Map<UUID, List<TriageResult.TriageView>> byOrigin = new HashMap<>();
+		verdicts.forEach((verdict) -> byOrigin.computeIfAbsent(verdict.originFindingId(), (key) -> new java.util.ArrayList<>())
+			.add(verdict));
 		jdbc.query("""
 				select distinct on (finding_id, verdict_at) finding_id, verdict_at, correct_verdict, reviewer_name, at
 				from verdict_review where finding_id = any (?::uuid[])
 				order by finding_id, verdict_at, id desc""", (row) -> {
-			UUID findingId = row.getObject("finding_id", UUID.class);
-			TriageResult.TriageView verdict = byFinding.get(findingId);
-			// A review of an older verdict does not apply to a new triage.
-			if (verdict != null && verdict.createdAt().equals(row.getTimestamp("verdict_at").toInstant())) {
-				Verdict correct = Verdict.valueOf(row.getString("correct_verdict"));
-				reviews.put(findingId, new Review(correct, correct == verdict.verdict(), row.getString("reviewer_name"),
-						row.getTimestamp("at").toInstant()));
+			UUID origin = row.getObject("finding_id", UUID.class);
+			for (TriageResult.TriageView verdict : byOrigin.getOrDefault(origin, List.of())) {
+				// A review of an older verdict does not apply to a new triage.
+				if (verdict.createdAt().equals(row.getTimestamp("verdict_at").toInstant())) {
+					Verdict correct = Verdict.valueOf(row.getString("correct_verdict"));
+					reviews.put(verdict.findingId(), new Review(correct, correct == verdict.verdict(),
+							row.getString("reviewer_name"), row.getTimestamp("at").toInstant()));
+				}
 			}
-		}, (Object) byFinding.keySet().stream().map(UUID::toString).toArray(String[]::new));
+		}, (Object) byOrigin.keySet().stream().map(UUID::toString).toArray(String[]::new));
 		return reviews;
 	}
 

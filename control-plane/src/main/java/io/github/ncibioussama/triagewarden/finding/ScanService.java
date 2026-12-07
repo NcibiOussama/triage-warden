@@ -46,6 +46,13 @@ class ScanService implements Findings {
 
 	private ScanJobRepository jobs;
 
+	private FindingTracker tracker;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void setTracker(FindingTracker tracker) {
+		this.tracker = tracker;
+	}
+
 	@org.springframework.beans.factory.annotation.Autowired
 	void setJobs(ScanJobRepository jobs) {
 		this.jobs = jobs;
@@ -89,6 +96,7 @@ class ScanService implements Findings {
 		activity.record(scan.getId(), null, Level.INFO, "import.parsed",
 				Map.of("file", scan.getName(), "tool", scan.getTool(), "total", total));
 		logSource(scan, sourceZip != null);
+		logCompared(scan, total);
 		audit.record("scan.imported", scan.getName(),
 				Map.of("tool", scan.getTool(), "findings", total, "sourceFiles", scan.getSourceFiles()));
 		return ScanView.of(scan);
@@ -117,6 +125,7 @@ class ScanService implements Findings {
 		Scan scan = scans.findById(scanId).orElseThrow(() -> new FindingException(HttpStatus.NOT_FOUND, "not_found"));
 		int total = store(scan, reports, sourceZip, true);
 		logSource(scan, true);
+		logCompared(scan, total);
 		return total;
 	}
 
@@ -145,8 +154,8 @@ class ScanService implements Findings {
 			}
 		}
 		List<SourceFile> files = new ArrayList<>();
+		Map<String, String> read = Map.of();
 		if (sourceZip != null) {
-			Map<String, String> read;
 			try {
 				read = archive.read(sourceZip, paths);
 			}
@@ -162,10 +171,25 @@ class ScanService implements Findings {
 		}
 		scan.setSourceFiles(files.size());
 		scan.setWanted(paths.size());
+		// Roadmap B5: the same weakness as in an earlier scan of the project is recognised.
+		// The tracker writes with plain SQL: the project may have just been made
+		// in this transaction, so it must reach the database first.
+		findings.flush();
+		Map<UUID, List<UUID>> earlier = tracker.track(scan, rows, read);
 		scans.save(scan);
 		findings.saveAll(rows);
 		sources.saveAll(files);
+		findings.flush();
+		tracker.announce(scan.getId(), earlier);
 		return rows.size();
+	}
+
+	/** New, already known and gone findings, against the previous scan of the project (roadmap B5). */
+	private void logCompared(Scan scan, int total) {
+		if (scan.getNewCount() != null) {
+			activity.record(scan.getId(), null, Level.INFO, "import.compared", Map.of("new", scan.getNewCount(),
+					"known", total - scan.getNewCount(), "gone", scan.getGoneCount()));
+		}
 	}
 
 	private void logSource(Scan scan, boolean withSource) {
