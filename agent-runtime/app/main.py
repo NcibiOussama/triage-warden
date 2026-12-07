@@ -39,6 +39,12 @@ class TriageRequest(BaseModel):
     snippet: str | None = Field(default=None, max_length=4000)
     # The whole source file, when it was uploaded with the report.
     source_content: str | None = Field(default=None, max_length=600_000)
+    # Roadmap B7: the theme item the scan looked for, and what to check for it.
+    # Written by Triage Warden from its own lists, never taken from the report.
+    focus: str | None = Field(default=None, max_length=200)
+    checklist: list[Annotated[str, Field(max_length=300)]] = Field(
+        default_factory=list, max_length=10
+    )
 
 
 class TriageResponse(Verdict):
@@ -78,6 +84,8 @@ def triage(request: TriageRequest, gateway: Annotated[LlmGateway, Depends(get_ga
         start_line=request.start_line,
         context=context,
         language=request.language,
+        focus=request.focus,
+        checklist=request.checklist,
     )
     try:
         answer = gateway.complete(

@@ -44,11 +44,13 @@ class ScanController {
 	@PostMapping("/code")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	ScanView scanCode(@RequestParam("source") MultipartFile source,
-			@RequestParam(name = "project", required = false) UUID project) throws IOException {
+			@RequestParam(name = "project", required = false) UUID project,
+			@RequestParam(name = "theme", required = false) String theme) throws IOException {
 		if (source.isEmpty()) {
 			throw FindingException.invalid("not_a_zip");
 		}
-		return jobs.enqueue(project, ScanService.cleanName(source.getOriginalFilename(), true), source.getBytes());
+		return jobs.enqueue(project, ScanService.cleanName(source.getOriginalFilename(), true), source.getBytes(),
+				theme);
 	}
 
 	/** Stops a scan that is queued or running. */
@@ -61,7 +63,8 @@ class ScanController {
 	@ResponseStatus(HttpStatus.CREATED)
 	ScanView upload(@RequestParam("file") MultipartFile file,
 			@RequestParam(name = "source", required = false) MultipartFile source,
-			@RequestParam(name = "project", required = false) UUID project) throws IOException {
+			@RequestParam(name = "project", required = false) UUID project,
+			@RequestParam(name = "theme", required = false) String theme) throws IOException {
 		if (file.isEmpty()) {
 			throw FindingException.invalid("not_sarif");
 		}
@@ -73,7 +76,7 @@ class ScanController {
 		boolean withSource = source != null && !source.isEmpty();
 		try (InputStream content = file.getInputStream();
 				InputStream sourceZip = withSource ? source.getInputStream() : null) {
-			return service.importSarif(project, file.getOriginalFilename(), content, sourceZip);
+			return service.importSarif(project, file.getOriginalFilename(), content, sourceZip, theme);
 		}
 	}
 
@@ -85,8 +88,14 @@ class ScanController {
 
 	@GetMapping("/{id}/findings")
 	FindingPage findings(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page,
-			@RequestParam(defaultValue = "50") int size) {
-		return service.findings(id, page, size);
+			@RequestParam(defaultValue = "50") int size, @RequestParam(required = false) String item) {
+		return service.findings(id, page, size, item);
+	}
+
+	/** The items of the report's theme list, with their counts (roadmap B7). */
+	@GetMapping("/{id}/themes")
+	ThemeSummary themes(@PathVariable UUID id) {
+		return service.themeSummary(id);
 	}
 
 	@DeleteMapping("/{id}")

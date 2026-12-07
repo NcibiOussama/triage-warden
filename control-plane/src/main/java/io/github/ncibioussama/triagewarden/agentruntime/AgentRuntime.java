@@ -17,9 +17,13 @@ public interface AgentRuntime {
 	 * @param sessionToken lets the runtime ask the LLM gateway for calls; it is
 	 * not an API key
 	 * @param language the language to write the reason in, "en" or "fr"
+	 * @param focus the theme item the scan looked for (roadmap B7), or null;
+	 * written by Triage Warden, not taken from the report
+	 * @param checklist what to check for that item; written by Triage Warden
 	 */
 	record TriageRequest(String sessionToken, String language, String ruleId, String message, String severity,
-			String filePath, Integer startLine, Integer endLine, String snippet, String sourceContent) {
+			String filePath, Integer startLine, Integer endLine, String snippet, String sourceContent, String focus,
+			java.util.List<String> checklist) {
 
 		@Override
 		public String toString() {

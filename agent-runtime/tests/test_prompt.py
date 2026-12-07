@@ -100,3 +100,23 @@ def test_a_finding_without_code_or_location_says_so():
 
     assert NO_CODE in prompt.user
     assert "(unknown file)" in prompt.user
+
+
+def test_a_theme_scan_puts_its_checklist_in_the_system_prompt_only():
+    prompt = build_prompt(
+        **FINDING,
+        focus="OWASP Top 10 2025, A05 Injection",
+        checklist=["Does a user value reach the query?", "Is it a {parameter}?"],
+    )
+
+    assert "This scan looks for: OWASP Top 10 2025, A05 Injection." in prompt.system
+    assert "- Does a user value reach the query?" in prompt.system
+    # Braces cannot break the template.
+    assert "- Is it a (parameter)?" in prompt.system
+    assert "A05 Injection" not in prompt.user
+    # The fixed answer format stays last.
+    assert prompt.system.rstrip().endswith('"reason": "<text>"}')
+
+
+def test_without_a_theme_the_prompt_is_unchanged():
+    assert "This scan looks for" not in build_prompt(**FINDING).system

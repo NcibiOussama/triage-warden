@@ -5,6 +5,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
@@ -35,6 +39,14 @@ class SarifParser {
 
 	private static final int MAX_TOOL = 100;
 
+	private static final int MAX_CLASSES = 500;
+
+	/** "CWE-89", "CWE-089: SQL…", "external/cwe/cwe-089" (CodeQL). */
+	private static final Pattern CWE = Pattern.compile("(?i)\\bcwe[-_/ ]?0*(\\d{1,5})\\b");
+
+	/** "OWASP-A05:2025-Injection", "OWASP-LLM01:2025 …", "owasp-api1:2023". */
+	private static final Pattern OWASP = Pattern.compile("(?i)\\bowasp[-_ ]?(A|LLM|API)0*(\\d{1,2}):(\\d{4})");
+
 	private final JsonMapper mapper;
 
 	SarifParser(JsonMapper mapper) {
@@ -44,11 +56,15 @@ class SarifParser {
 	record ParsedScan(String tool, List<ParsedFinding> findings) {
 	}
 
+	/**
+	 * @param classes what the rule says the finding is, for theme scans
+	 * (roadmap B7): "CWE-89 OWASP-A05:2025 KIND-dependency", separated by spaces
+	 */
 	record ParsedFinding(String ruleId, String message, Severity severity, String filePath, Integer startLine,
-			Integer endLine, String snippet) {
+			Integer endLine, String snippet, String classes) {
 	}
 
-	private record RuleInfo(String level, Double securitySeverity) {
+	private record RuleInfo(String level, Double securitySeverity, Set<String> classes) {
 	}
 
 	ParsedScan parse(InputStream input) {
@@ -87,7 +103,7 @@ class SarifParser {
 			String id = text(rule.path("id"));
 			if (id != null) {
 				byId.put(id, new RuleInfo(text(rule.path("defaultConfiguration").path("level")),
-						number(rule.path("properties").path("security-severity"))));
+						number(rule.path("properties").path("security-severity")), classes(rule.path("properties"))));
 			}
 		}
 		return byId;
@@ -108,10 +124,69 @@ class SarifParser {
 		JsonNode location = result.path("locations").path(0).path("physicalLocation");
 		JsonNode region = location.path("region");
 		String message = text(result.path("message").path("text"));
+		Set<String> classes = new TreeSet<>(classes(result.path("properties")));
+		if (rule != null) {
+			classes.addAll(rule.classes());
+		}
 		return new ParsedFinding(cut(ruleId == null ? "unknown" : ruleId, MAX_RULE),
 				cut(message == null ? "" : message, MAX_MESSAGE), severity,
 				cut(text(location.path("artifactLocation").path("uri")), MAX_PATH), line(region.path("startLine")),
-				line(region.path("endLine")), cut(text(region.path("snippet").path("text")), MAX_SNIPPET));
+				line(region.path("endLine")), cut(text(region.path("snippet").path("text")), MAX_SNIPPET),
+				joined(classes));
+	}
+
+	/**
+	 * What a rule's tags say the finding is (roadmap B7). Opengrep with
+	 * GitLab's rules writes "CWE-89" and "OWASP-A05:2025-Injection"; Trivy
+	 * writes "vulnerability", "secret" or "misconfiguration". Anything else
+	 * is ignored, so a report cannot invent classes.
+	 */
+	static Set<String> classes(JsonNode properties) {
+		Set<String> found = new TreeSet<>();
+		List<String> texts = new ArrayList<>();
+		for (JsonNode tag : properties.path("tags")) {
+			String value = text(tag);
+			if (value != null && texts.size() < 50) {
+				texts.add(value.length() > 200 ? value.substring(0, 200) : value);
+			}
+		}
+		String cwe = text(properties.path("cwe"));
+		if (cwe != null) {
+			texts.add(cwe.length() > 200 ? cwe.substring(0, 200) : cwe);
+		}
+		for (String value : texts) {
+			Matcher number = CWE.matcher(value);
+			while (number.find()) {
+				found.add("CWE-" + Integer.parseInt(number.group(1)));
+			}
+			Matcher owasp = OWASP.matcher(value);
+			while (owasp.find()) {
+				found.add("OWASP-" + owasp.group(1).toUpperCase(java.util.Locale.ROOT)
+						+ String.format("%02d", Integer.parseInt(owasp.group(2))) + ":" + owasp.group(3));
+			}
+			switch (value.toLowerCase(java.util.Locale.ROOT)) {
+				case "vulnerability" -> found.add("KIND-dependency");
+				case "secret" -> {
+					found.add("KIND-secret");
+					found.add("CWE-798");
+				}
+				case "misconfiguration" -> found.add("KIND-misconfiguration");
+				default -> {
+				}
+			}
+		}
+		return found;
+	}
+
+	private static String joined(Set<String> classes) {
+		StringBuilder out = new StringBuilder();
+		for (String value : classes) {
+			if (out.length() + value.length() + 1 > MAX_CLASSES) {
+				break;
+			}
+			out.append(out.isEmpty() ? "" : " ").append(value);
+		}
+		return out.toString();
 	}
 
 	private static String text(JsonNode node) {

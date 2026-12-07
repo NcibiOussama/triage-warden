@@ -47,6 +47,9 @@ class Scan {
 	@Column(name = "gone_count")
 	private Integer goneCount;
 
+	/** What the scan looked for (roadmap B7): "owasp-top10-2025" or "owasp-top10-2025/A05"; null: everything. */
+	private String theme;
+
 	/** How many files the findings point to; not stored. */
 	@jakarta.persistence.Transient
 	private int wanted;
@@ -86,6 +89,14 @@ class Scan {
 
 	Integer getGoneCount() {
 		return goneCount;
+	}
+
+	String getTheme() {
+		return theme;
+	}
+
+	void lookFor(String theme) {
+		this.theme = theme;
 	}
 
 	void setSourceFiles(int sourceFiles) {

@@ -28,6 +28,16 @@ interface FindingRepository extends JpaRepository<Finding, UUID> {
 	/** The most serious first, then by file and line, so the order is stable. */
 	Page<Finding> findByScanIdOrderBySeverityRankAscFilePathAscStartLineAscIdAsc(UUID scanId, Pageable pageable);
 
+	/** The findings of a report that belong to one item of its theme list (roadmap B7). */
+	@org.springframework.data.jpa.repository.Query("""
+			select f from Finding f where f.scanId = :scanId and f.themeItems like :pattern
+			order by f.severityRank, f.filePath, f.startLine, f.id""")
+	Page<Finding> findByScanIdAndItem(UUID scanId, String pattern, Pageable pageable);
+
+	/** The items of every finding of a report, to count them (roadmap B7). */
+	@org.springframework.data.jpa.repository.Query("select f.themeItems from Finding f where f.scanId = :scanId")
+	List<String> findThemeItemsByScanId(UUID scanId);
+
 	/** The tracked weaknesses of a report (roadmap B5). */
 	@org.springframework.data.jpa.repository.Query(
 			"select distinct f.trackedId from Finding f where f.scanId = :scanId and f.trackedId is not null")

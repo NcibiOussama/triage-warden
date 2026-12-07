@@ -117,7 +117,7 @@ class TriageService {
 					gateway.openSession(providerOrganisation, provider.id(), finding.scanId(), findingId),
 					"fr".equals(language) ? "fr" : "en", finding.ruleId(), finding.message(),
 					finding.severity().name(), finding.filePath(), finding.startLine(), finding.endLine(),
-					finding.snippet(), finding.sourceContent()));
+					finding.snippet(), finding.sourceContent(), finding.focus(), finding.checklist()));
 		}
 		catch (AgentRuntimeException ex) {
 			throw new TriageException(HttpStatus.BAD_GATEWAY, ex.code());

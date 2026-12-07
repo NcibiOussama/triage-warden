@@ -8,9 +8,11 @@ import java.util.UUID;
  * @param job the scan job when the platform ran the scanners; null for an imported report
  * @param newCount findings not seen in the previous finished scan of the project; null without one
  * @param goneCount findings of that previous scan that are no longer found; null without one
+ * @param theme what the scan looked for (roadmap B7), such as "owasp-top10-2025/A05"; null: everything
  */
 record ScanView(UUID id, UUID projectId, String name, String tool, Instant importedAt, int critical, int high,
-		int medium, int low, int total, int sourceFiles, JobView job, Integer newCount, Integer goneCount) {
+		int medium, int low, int total, int sourceFiles, JobView job, Integer newCount, Integer goneCount,
+		String theme) {
 
 	static ScanView of(Scan scan) {
 		return of(scan, null);
@@ -20,7 +22,8 @@ record ScanView(UUID id, UUID projectId, String name, String tool, Instant impor
 		int total = scan.getCriticalCount() + scan.getHighCount() + scan.getMediumCount() + scan.getLowCount();
 		return new ScanView(scan.getId(), scan.getProjectId(), scan.getName(), scan.getTool(), scan.getImportedAt(),
 				scan.getCriticalCount(), scan.getHighCount(), scan.getMediumCount(), scan.getLowCount(), total,
-				scan.getSourceFiles(), job == null ? null : JobView.of(job), scan.getNewCount(), scan.getGoneCount());
+				scan.getSourceFiles(), job == null ? null : JobView.of(job), scan.getNewCount(), scan.getGoneCount(),
+				scan.getTheme());
 	}
 }
 
@@ -36,16 +39,42 @@ record JobView(ScanJob.Status status, String error, Instant createdAt, Instant s
 /**
  * @param hasSource whether the source file of the finding was uploaded with the report
  * @param seenBefore whether the same weakness was found in an earlier scan of the project
+ * @param themeItems the items of the report's list it belongs to (roadmap B7), such as ["A05"]
  */
 record FindingView(UUID id, String ruleId, String message, Severity severity, String filePath, Integer startLine,
-		Integer endLine, String snippet, boolean hasSource, boolean seenBefore) {
+		Integer endLine, String snippet, boolean hasSource, boolean seenBefore, List<String> themeItems) {
 
 	static FindingView of(Finding finding, boolean hasSource) {
 		return new FindingView(finding.getId(), finding.getRuleId(), finding.getMessage(), finding.getSeverity(),
 				finding.getFilePath(), finding.getStartLine(), finding.getEndLine(), finding.getSnippet(), hasSource,
-				finding.isSeenBefore());
+				finding.isSeenBefore(), finding.getThemeItems());
 	}
 }
 
 record FindingPage(List<FindingView> items, long total, int page, int size) {
+}
+
+/**
+ * The list a report is grouped by (roadmap B7), with how many of its
+ * findings belong to each item.
+ *
+ * @param theme what the scan looked for; null: everything (grouped by the default list)
+ */
+record ThemeSummary(String theme, String listId, String listTitle, String edition, List<ItemCount> items,
+		long ungrouped) {
+
+	record ItemCount(String id, String title, long count) {
+	}
+}
+
+/** The lists a client can scan for, without the checklists meant for the agent. */
+record ThemeListView(String id, String title, String edition, String source, List<ItemView> items) {
+
+	record ItemView(String id, String title) {
+	}
+
+	static ThemeListView of(ThemeCatalog.ThemeList list) {
+		return new ThemeListView(list.id(), list.title(), list.edition(), list.source(),
+				list.items().stream().map((item) -> new ItemView(item.id(), item.title())).toList());
+	}
 }

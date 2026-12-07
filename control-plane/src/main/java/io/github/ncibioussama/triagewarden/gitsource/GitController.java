@@ -92,7 +92,8 @@ class GitController {
 	}
 
 	/** @param ref a branch, tag or commit; empty for the default branch */
-	record ScanRequest(UUID connectionId, String repository, String ref, UUID project) {
+	/** @param theme what to look for (roadmap B7), such as "owasp-top10-2025/A05"; empty: everything */
+	record ScanRequest(UUID connectionId, String repository, String ref, UUID project, String theme) {
 	}
 
 	/** Downloads the repository and queues its scan; answers with the id of the new report. */
@@ -103,7 +104,7 @@ class GitController {
 			throw new GitException(HttpStatus.BAD_REQUEST, "connection_not_found");
 		}
 		return Map.of("id", service.scan(request.connectionId(), request.repository(), request.ref(),
-				request.project()));
+				request.project(), request.theme()));
 	}
 
 	@ExceptionHandler(GitException.class)

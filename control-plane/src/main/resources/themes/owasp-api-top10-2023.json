@@ -1,0 +1,135 @@
+{
+  "id": "owasp-api-top10-2023",
+  "title": "OWASP API Security Top 10",
+  "edition": "2023",
+  "source": "https://owasp.org/API-Security/editions/2023/en/0x11-t10/",
+  "items": [
+    {
+      "id": "API1",
+      "title": "Broken Object Level Authorization",
+      "match": [
+        "OWASP-API01:2023",
+        "CWE-285",
+        "CWE-639"
+      ],
+      "checklist": [
+        "Does the endpoint check that the object id in the request belongs to the caller?",
+        "Can a caller read or change another tenant's or user's object by changing the id?"
+      ]
+    },
+    {
+      "id": "API2",
+      "title": "Broken Authentication",
+      "match": [
+        "OWASP-API02:2023",
+        "CWE-287",
+        "CWE-307",
+        "CWE-798"
+      ],
+      "checklist": [
+        "Can the endpoint be called without a valid token or session?",
+        "Are tokens checked for signature, expiry and audience?"
+      ]
+    },
+    {
+      "id": "API3",
+      "title": "Broken Object Property Level Authorization",
+      "match": [
+        "OWASP-API03:2023",
+        "CWE-213",
+        "CWE-915"
+      ],
+      "checklist": [
+        "Does the endpoint return or accept fields the caller should not see or set (mass assignment)?"
+      ]
+    },
+    {
+      "id": "API4",
+      "title": "Unrestricted Resource Consumption",
+      "match": [
+        "OWASP-API04:2023",
+        "CWE-400",
+        "CWE-770",
+        "CWE-799"
+      ],
+      "checklist": [
+        "Are size, page and rate limits enforced on the server?",
+        "Can one request make the server do unbounded work?"
+      ]
+    },
+    {
+      "id": "API5",
+      "title": "Broken Function Level Authorization",
+      "match": [
+        "OWASP-API05:2023",
+        "CWE-285",
+        "CWE-862",
+        "CWE-863"
+      ],
+      "checklist": [
+        "Can a normal user call an admin function by calling its URL directly?"
+      ]
+    },
+    {
+      "id": "API6",
+      "title": "Unrestricted Access to Sensitive Business Flows",
+      "match": [
+        "OWASP-API06:2023"
+      ],
+      "checklist": [
+        "Can a script abuse this business flow at scale (buying, booking, sign-up)?"
+      ]
+    },
+    {
+      "id": "API7",
+      "title": "Server Side Request Forgery",
+      "match": [
+        "OWASP-API07:2023",
+        "CWE-918"
+      ],
+      "checklist": [
+        "Does a URL or host from the request reach a server-side HTTP call?",
+        "Are private and cloud metadata addresses refused, also after redirects?"
+      ]
+    },
+    {
+      "id": "API8",
+      "title": "Security Misconfiguration",
+      "match": [
+        "OWASP-API08:2023",
+        "KIND-misconfiguration",
+        "CWE-16",
+        "CWE-209",
+        "CWE-319",
+        "CWE-942"
+      ],
+      "checklist": [
+        "Are CORS, TLS, headers and error messages set safely for this API?"
+      ]
+    },
+    {
+      "id": "API9",
+      "title": "Improper Inventory Management",
+      "match": [
+        "OWASP-API09:2023",
+        "CWE-1059"
+      ],
+      "checklist": [
+        "Is an old, debug or undocumented endpoint still reachable?"
+      ]
+    },
+    {
+      "id": "API10",
+      "title": "Unsafe Consumption of APIs",
+      "match": [
+        "OWASP-API10:2023",
+        "CWE-20",
+        "CWE-319"
+      ],
+      "checklist": [
+        "Is data from a third-party API validated before use, like user input?",
+        "Is the third-party call made over TLS with limits and timeouts?"
+      ]
+    }
+  ]
+}

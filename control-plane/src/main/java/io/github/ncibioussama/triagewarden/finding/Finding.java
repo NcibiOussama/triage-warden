@@ -53,6 +53,13 @@ class Finding {
 	@Column(name = "seen_before")
 	private boolean seenBefore;
 
+	/** What the rule says the finding is (roadmap B7): "CWE-89 OWASP-A05:2025", by spaces. */
+	private String classes = "";
+
+	/** The items of the scan's theme list it belongs to, between spaces: " A05 A01 ". */
+	@Column(name = "theme_items")
+	private String themeItems = "";
+
 	protected Finding() {
 	}
 
@@ -67,6 +74,7 @@ class Finding {
 		this.startLine = parsed.startLine();
 		this.endLine = parsed.endLine();
 		this.snippet = parsed.snippet();
+		this.classes = parsed.classes() == null ? "" : parsed.classes();
 	}
 
 	UUID getId() {
@@ -116,5 +124,19 @@ class Finding {
 
 	boolean isSeenBefore() {
 		return seenBefore;
+	}
+
+	String getClasses() {
+		return classes;
+	}
+
+	/** The item ids, in list order. */
+	java.util.List<String> getThemeItems() {
+		return themeItems == null || themeItems.isBlank() ? java.util.List.of()
+				: java.util.List.of(themeItems.strip().split(" "));
+	}
+
+	void setThemeItems(java.util.List<String> itemIds) {
+		this.themeItems = itemIds.isEmpty() ? "" : " " + String.join(" ", itemIds) + " ";
 	}
 }
