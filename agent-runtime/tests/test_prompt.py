@@ -120,3 +120,26 @@ def test_a_theme_scan_puts_its_checklist_in_the_system_prompt_only():
 
 def test_without_a_theme_the_prompt_is_unchanged():
     assert "This scan looks for" not in build_prompt(**FINDING).system
+
+
+def test_a_code_finding_has_no_dynamic_scan_text():
+    prompt = build_prompt(**FINDING)
+
+    assert "dynamic scan" not in prompt.system + prompt.user
+    assert "request:" not in prompt.user
+
+
+def test_a_dynamic_scan_finding_shows_its_request_inside_the_markers():
+    prompt = build_prompt(
+        **{**with_code(None), "file_path": None, "start_line": None},
+        web={"method": "POST", "url": "https://a.test/login", "param": "user", "attack": "{x}"},
+    )
+
+    nonce = nonce_of(prompt.user)
+    inside = prompt.user.split(f"<finding-{nonce}>")[1].split(f"</finding-{nonce}>")[0]
+    assert "request: POST https://a.test/login" in inside
+    assert "parameter: user" in inside
+    assert "attack sent by the scanner: {x}" in inside
+    assert "evidence in the answer" not in inside
+    assert "(no file: dynamic scan)" in inside
+    assert "This finding comes from a dynamic scan" in prompt.system

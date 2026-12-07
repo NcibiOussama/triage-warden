@@ -79,6 +79,7 @@ The main Spring test classes, by feature:
 | GitHub connection (B4a) | `GitHubConnectionTests` (a fake GitHub that checks the App's signed token), `GitHubAppTests` |
 | GitLab connection (B4b) | `GitLabConnectionTests` (a fake GitLab: token scopes, private addresses, encrypted storage, revoked token) |
 | Theme scans (B7a) | `ThemeCatalogTests` (lists, items, classes from each scanner's tags), `ThemeScanApiTests` (filter, grouping, unknown theme, same-theme comparison); agent prompt in `agent-runtime/tests/test_prompt.py` |
+| DAST import (B8a) | `ZapParserTests` (alerts, HTML to text, unsafe ids and methods, limits, same path), `DastImportApiTests` (request stored encrypted, theme, next scan); agent prompt in `agent-runtime/tests/test_prompt.py` and `test_triage.py` |
 | Our LLM rules (B7b) | `opengrep test` on `scan-worker/rules/` in the image build (each rule: lines that must and must not be found), `scan-worker/tests/test_rules.py` (test file and tags present), `ThemeCatalogTests` (an LLM tag goes under its item) |
 
 Evaluation (not in the pipeline): `evals/run_eval.py` on the OWASP
@@ -239,6 +240,21 @@ Needs a GitLab account and a token: follow [gitlab.md](gitlab.md).
 | 4g.5 | Scan again with "A05 Injection". | The report is compared with the previous A05 scan only: 0 new, 0 gone. |
 | 4g.6 | Scan a repository and import a report, each with a theme. | Same filter and grouping as 4g.3. |
 | 4g.7 | Scan my code: zip `scan-worker/rules/` and scan it with "OWASP Top 10 for LLM Applications 2025". | Findings under LLM01, LLM03, LLM05, LLM06, LLM07 and LLM10, with rule ids starting `triagewarden.`. |
+
+### 2.4h DAST report (B8a)
+
+Make a ZAP report: run ZAP against a test site you own (for example
+`docker run -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://your-test-site -J zap.json`),
+or take a Traditional JSON report from the ZAP desktop (Report → Generate
+Report → Traditional JSON).
+
+| # | Step | Expected |
+|---|---|---|
+| 4h.1 | Findings → **Import a report**: choose `zap.json`, no source, **Import**. | A report named `zap.json`, tool "ZAP 2.x"; each alert shows "GET https://…" and "Parameter: …" instead of a file. |
+| 4h.2 | Open **Attack and evidence** on an alert. | What ZAP sent and saw, as plain text in a box (a `<script>` shows as text). The address is not a link. |
+| 4h.3 | Triage one alert. | A verdict; the reason talks about the evidence. Without code, a weak evidence gives "Needs review". |
+| 4h.4 | Import the same report again. | "0 new, 0 gone"; verdicts are kept. |
+| 4h.5 | Import a JSON file that is not a report. | "This file is not a SARIF report or a ZAP JSON report." |
 
 ### 2.5 Triage and activity log (steps 5, 7, 8)
 

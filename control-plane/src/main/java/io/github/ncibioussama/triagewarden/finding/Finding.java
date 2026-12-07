@@ -60,6 +60,26 @@ class Finding {
 	@Column(name = "theme_items")
 	private String themeItems = "";
 
+	/** The request of a dynamic scan (roadmap B8); all null for a code scan. */
+	@Column(name = "web_method")
+	private String webMethod;
+
+	@Column(name = "web_url")
+	@Convert(converter = EncryptedText.class)
+	private String webUrl;
+
+	@Column(name = "web_param")
+	@Convert(converter = EncryptedText.class)
+	private String webParam;
+
+	@Column(name = "web_attack")
+	@Convert(converter = EncryptedText.class)
+	private String webAttack;
+
+	@Column(name = "web_evidence")
+	@Convert(converter = EncryptedText.class)
+	private String webEvidence;
+
 	protected Finding() {
 	}
 
@@ -75,6 +95,21 @@ class Finding {
 		this.endLine = parsed.endLine();
 		this.snippet = parsed.snippet();
 		this.classes = parsed.classes() == null ? "" : parsed.classes();
+		if (parsed.web() != null) {
+			this.webMethod = parsed.web().method();
+			this.webUrl = parsed.web().url();
+			this.webParam = parsed.web().param();
+			this.webAttack = parsed.web().attack();
+			this.webEvidence = parsed.web().evidence();
+		}
+	}
+
+	/** The request of a dynamic scan, or null for a code scan. */
+	Findings.WebRequest getWeb() {
+		if (webMethod == null && webUrl == null) {
+			return null;
+		}
+		return new Findings.WebRequest(webMethod, webUrl, webParam, webAttack, webEvidence);
 	}
 
 	UUID getId() {

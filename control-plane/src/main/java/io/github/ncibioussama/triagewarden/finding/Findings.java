@@ -66,9 +66,24 @@ public interface Findings {
 	 * @param focus the item of the theme list it belongs to (roadmap B7), such
 	 * as "OWASP Top 10 2025, A05 Injection"; null when none. Our text, not the report's.
 	 * @param checklist what to check for that item; our text, not the report's
+	 * @param web the request of a dynamic scan (roadmap B8), or null for a code scan
 	 */
 	record FindingSnapshot(UUID id, UUID scanId, String ruleId, String message, Severity severity, String filePath,
 			Integer startLine, Integer endLine, String snippet, String sourceContent, String focus,
-			List<String> checklist) {
+			List<String> checklist, WebRequest web) {
+	}
+
+	/**
+	 * What a dynamic scanner (DAST, such as ZAP) sent to the running
+	 * application and saw in its answer (roadmap B8). Every field comes from
+	 * the report: the URL is shown, never opened.
+	 *
+	 * @param method the HTTP method, such as "GET"
+	 * @param url the address that was attacked
+	 * @param param the parameter the attack went into, or null
+	 * @param attack what the scanner sent, or null
+	 * @param evidence what in the answer showed the weakness, or null
+	 */
+	record WebRequest(String method, String url, String param, String attack, String evidence) {
 	}
 }

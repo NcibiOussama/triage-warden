@@ -42,12 +42,13 @@ record JobView(ScanJob.Status status, String error, Instant createdAt, Instant s
  * @param themeItems the items of the report's list it belongs to (roadmap B7), such as ["A05"]
  */
 record FindingView(UUID id, String ruleId, String message, Severity severity, String filePath, Integer startLine,
-		Integer endLine, String snippet, boolean hasSource, boolean seenBefore, List<String> themeItems) {
+		Integer endLine, String snippet, boolean hasSource, boolean seenBefore, List<String> themeItems,
+		Findings.WebRequest web) {
 
 	static FindingView of(Finding finding, boolean hasSource) {
 		return new FindingView(finding.getId(), finding.getRuleId(), finding.getMessage(), finding.getSeverity(),
 				finding.getFilePath(), finding.getStartLine(), finding.getEndLine(), finding.getSnippet(), hasSource,
-				finding.isSeenBefore(), finding.getThemeItems());
+				finding.isSeenBefore(), finding.getThemeItems(), finding.getWeb());
 	}
 }
 

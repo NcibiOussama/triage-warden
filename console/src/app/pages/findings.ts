@@ -99,6 +99,16 @@ interface Finding {
   seenBefore?: boolean;
   /** The items of the report's list it belongs to (roadmap B7). */
   themeItems?: string[];
+  /** The request of a dynamic scan such as ZAP (roadmap B8); text from the report. */
+  web?: WebRequest | null;
+}
+
+interface WebRequest {
+  method: string | null;
+  url: string | null;
+  param: string | null;
+  attack: string | null;
+  evidence: string | null;
 }
 
 type Verdict = 'TRUE_POSITIVE' | 'FALSE_POSITIVE' | 'NEEDS_REVIEW';

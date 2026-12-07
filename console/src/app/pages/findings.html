@@ -344,6 +344,25 @@
                           <code>
                             {{ finding.filePath }}{{ finding.startLine ? ':' + finding.startLine : '' }}
                           </code>
+                        } @else if (finding.web; as web) {
+                          <!-- From the report: shown as text, never as a link (it is the client's site). -->
+                          <code class="web-url">{{ web.method }} {{ web.url }}</code>
+                          @if (web.param) {
+                            <span class="tw-muted small web-param">{{ t('findings.web.param', { param: web.param }) }}</span>
+                          }
+                          @if (web.attack || web.evidence) {
+                            <details class="web-details">
+                              <summary class="small">{{ t('findings.web.details') }}</summary>
+                              @if (web.attack) {
+                                <span class="tw-muted small">{{ t('findings.web.attack') }}</span>
+                                <pre class="web-text">{{ web.attack }}</pre>
+                              }
+                              @if (web.evidence) {
+                                <span class="tw-muted small">{{ t('findings.web.evidence') }}</span>
+                                <pre class="web-text">{{ web.evidence }}</pre>
+                              }
+                            </details>
+                          }
                         } @else {
                           <span class="tw-muted">{{ t('findings.noLocation') }}</span>
                         }

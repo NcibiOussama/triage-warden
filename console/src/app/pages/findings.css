@@ -176,3 +176,32 @@ td code {
 .looked-for {
   display: block;
 }
+
+/* A DAST alert (roadmap B8): the request instead of a file and line. */
+.web-url {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.web-param {
+  display: block;
+}
+
+.web-details summary {
+  cursor: pointer;
+  color: var(--tw-text-muted);
+}
+
+.web-text {
+  margin: var(--tw-space-1) 0 var(--tw-space-2);
+  padding: var(--tw-space-2);
+  max-height: 10rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--tw-font-mono);
+  font-size: var(--tw-text-sm);
+  background: var(--tw-surface-2);
+  border: 1px solid var(--tw-border);
+  border-radius: var(--tw-radius-sm);
+}

@@ -29,15 +29,15 @@ class SarifParser {
 
 	static final int MAX_FINDINGS = 5000;
 
-	private static final int MAX_RULE = 300;
+	static final int MAX_RULE = 300;
 
-	private static final int MAX_MESSAGE = 2000;
+	static final int MAX_MESSAGE = 2000;
 
 	private static final int MAX_PATH = 1000;
 
 	private static final int MAX_SNIPPET = 4000;
 
-	private static final int MAX_TOOL = 100;
+	static final int MAX_TOOL = 100;
 
 	private static final int MAX_CLASSES = 500;
 
@@ -59,9 +59,10 @@ class SarifParser {
 	/**
 	 * @param classes what the rule says the finding is, for theme scans
 	 * (roadmap B7): "CWE-89 OWASP-A05:2025 KIND-dependency", separated by spaces
+	 * @param web the request of a dynamic scan (roadmap B8); null for a code scan
 	 */
 	record ParsedFinding(String ruleId, String message, Severity severity, String filePath, Integer startLine,
-			Integer endLine, String snippet, String classes) {
+			Integer endLine, String snippet, String classes, Findings.WebRequest web) {
 	}
 
 	private record RuleInfo(String level, Double securitySeverity, Set<String> classes) {
@@ -76,6 +77,10 @@ class SarifParser {
 			throw FindingException.invalid("not_sarif");
 		}
 		JsonNode runs = root == null ? null : root.get("runs");
+		// Roadmap B8: a ZAP report (its "traditional JSON" format) has sites, not runs.
+		if (runs == null && root != null && root.has("site")) {
+			return ZapParser.parse(root);
+		}
 		if (runs == null || !runs.isArray()) {
 			throw FindingException.invalid("not_sarif");
 		}
@@ -132,7 +137,7 @@ class SarifParser {
 				cut(message == null ? "" : message, MAX_MESSAGE), severity,
 				cut(text(location.path("artifactLocation").path("uri")), MAX_PATH), line(region.path("startLine")),
 				line(region.path("endLine")), cut(text(region.path("snippet").path("text")), MAX_SNIPPET),
-				joined(classes));
+				joined(classes), null);
 	}
 
 	/**
@@ -178,7 +183,7 @@ class SarifParser {
 		return found;
 	}
 
-	private static String joined(Set<String> classes) {
+	static String joined(Set<String> classes) {
 		StringBuilder out = new StringBuilder();
 		for (String value : classes) {
 			if (out.length() + value.length() + 1 > MAX_CLASSES) {
@@ -189,7 +194,7 @@ class SarifParser {
 		return out.toString();
 	}
 
-	private static String text(JsonNode node) {
+	static String text(JsonNode node) {
 		if (!node.isString()) {
 			return null;
 		}
@@ -218,7 +223,7 @@ class SarifParser {
 		return node.isIntegralNumber() && node.canConvertToInt() && node.intValue() > 0 ? node.intValue() : null;
 	}
 
-	private static String cut(String value, int max) {
+	static String cut(String value, int max) {
 		return value == null || value.length() <= max ? value : value.substring(0, max);
 	}
 }
