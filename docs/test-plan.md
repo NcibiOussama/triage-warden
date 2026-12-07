@@ -73,6 +73,8 @@ The main Spring test classes, by feature:
 | Benchmark (D1b) | `BenchmarkApiTests` |
 | Qualification and levels (D1c) | `QualificationBarTests`, `QualificationApiTests`, `LevelEnforcementTests` |
 | Projects (B1) | `ProjectApiTests` |
+| Scan workers (B2, B3) | `ScanJobApiTests` (plus pytest in `scan-worker/tests`) |
+| Same finding over time (B5) | `FindingHistoryTests` |
 
 Evaluation (not in the pipeline): `evals/run_eval.py` on the OWASP
 Benchmark sample. Last result: 87% correct with source context. Run it again
@@ -166,6 +168,18 @@ Role table to check (✓ allowed, ✗ refused):
 | 4b.8 | Zip with a fake secret (for example `aws_key = "AKIA…"`). | Trivy reports it; the secret is masked in the finding, never shown in full. |
 | 4b.9 | `docker compose stop scan-worker` during a scan. | After about a minute: **Scan failed**, "The scan worker stopped answering". Start it again afterwards. |
 | 4b.10 | As Viewer. | No "Add findings" card, no Stop button. |
+
+### 2.4c Same finding over time (B5)
+
+| # | Step | Expected |
+|---|---|---|
+| 4c.1 | Import a report (or scan a zip) into a project with no report yet. | No "Since the previous scan" line and no "New" badges. |
+| 4c.2 | Triage a finding, then confirm or reject the verdict. Import the same report again into the same project. | "Since the previous scan of this project: 0 new, n already known, 0 gone". The finding shows the same verdict with "Kept from an earlier scan of this project" and the same review. |
+| 4c.3 | Add a few empty lines at the top of a scanned file and scan the zip again. | The findings of that file are still "already known": the line numbers changed, the code did not. |
+| 4c.4 | Change the flagged line of one finding and scan again. | 1 new (with a "New" badge, no verdict), 1 gone. |
+| 4c.5 | Import the same report into another project. | Not compared: the projects do not share findings. |
+| 4c.6 | Settings, Model accuracy, after 4c.2. | The reviewed verdict counts once, not once per scan. |
+| 4c.7 | Triage a finding whose verdict was carried over. | The new verdict replaces the copy; the earlier report keeps its own verdict. |
 
 ### 2.5 Triage and activity log (steps 5, 7, 8)
 

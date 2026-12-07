@@ -169,6 +169,15 @@
               {{ count(scan, entry.count) }} {{ t(entry.label) }}
             </span>
           }
+          @if (scan.newCount != null) {
+            <span class="tw-muted small compared">
+              {{ t('findings.compared', {
+                new: scan.newCount,
+                known: scan.total - scan.newCount,
+                gone: scan.goneCount ?? 0,
+              }) }}
+            </span>
+          }
         </div>
 
         <app-activity-log [scanId]="scan.id" [live]="busy()" />
@@ -198,7 +207,14 @@
                           {{ t(label(finding.severity)) }}
                         </span>
                       </td>
-                      <td><code>{{ finding.ruleId }}</code></td>
+                      <td>
+                        <code>{{ finding.ruleId }}</code>
+                        @if (scan.newCount != null && !finding.seenBefore) {
+                          <span class="tw-badge tw-badge--brand new" [attr.title]="t('findings.newHelp')">
+                            {{ t('findings.new') }}
+                          </span>
+                        }
+                      </td>
                       <td class="message">{{ finding.message }}</td>
                       <td>
                         @if (finding.filePath) {
@@ -228,6 +244,9 @@
                             {{ t('triage.by', { model: verdict.model }) }}.
                             {{ t(contextLabel(verdict), { lines: verdict.contextLines }) }}.
                           </p>
+                          @if (verdict.carriedOver) {
+                            <p class="tw-muted small carried">{{ t('triage.carried') }}</p>
+                          }
                           @if (verdict.review; as done) {
                             <p class="small reviewed" [class.rejected]="!done.confirmed">
                               {{ t(done.confirmed ? 'review.confirmedBy' : 'review.correctedBy', {

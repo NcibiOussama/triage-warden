@@ -54,6 +54,16 @@
   font-size: var(--tw-text-sm);
 }
 
+/* New, known and gone against the previous scan (roadmap B5): its own line. */
+.summary .compared {
+  flex-basis: 100%;
+}
+
+/* "New" next to the rule of a finding not seen in earlier scans. */
+.new {
+  margin-left: var(--tw-space-2);
+}
+
 .pager {
   justify-content: space-between;
   border-top: 1px solid var(--tw-border);

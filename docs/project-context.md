@@ -242,6 +242,18 @@ be refused. A refusal is reported today as `provider_refused`.
   controller method that handles it (from a route index of the code), then
   the agent starts from that method. A SAST finding and a DAST alert on the
   same code and weakness reinforce each other.
+- **Same finding over time (B5):** every scan of a project is compared with
+  the earlier ones. A finding is "the same" when its rule, its file and the
+  code it flags are the same (line numbers may change). It keeps the newest
+  verdict and its review, so the reviewers decide once.
+
+  ```
+  rule + file + flagged code + n-th occurrence
+          │ HMAC with the organisation's key
+          ▼
+     fingerprint ── already in the project? ── yes ─► seen before: verdict and review kept
+                                            └─ no ──► new finding ("New" badge)
+  ```
 - **Theme scan (planned):** the client picks a list or one item. The item
   selects scanner rules by their CWE and OWASP tags and gives the agent a
   checklist for it. Some risks, such as broken access control, are poorly
@@ -312,6 +324,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
 | 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
 | 2026-12-07 | B3 zip scan: "Scan my code" tab on the Findings page sends a zip to the scan worker; shared underline tabs in the design system |
+| 2026-12-07 | B5 same finding over time: a tracked_finding per project with a fingerprint = HMAC (key derived from the organisation key) of rule + file + flagged code (spaces evened out, at most 10 lines) + occurrence number; the line number is used only when there is no code. The code comes from the uploaded source, else the report snippet. A known finding gets a copy of the newest earlier verdict (triage_result.origin_finding_id points to the finding the model looked at); reviews are stored against that origin, so the review carries over and model accuracy counts it once. Each report stores new and gone counts against the previous finished scan of its project. Findings from before B5 are not matched (no backfill: the fingerprint needs each organisation's key) |
 | 2026-12-04 | B2 scan workers: scan_job queue, encrypted zip input, worker API under /internal, a locked-down scan-worker container with Opengrep and Trivy, job state and Stop on the Findings page |
 | 2026-12-02 | B1 projects: project table, reports per project, Projects page and a project picker on Findings |
 | 2026-12-02 | D1c part 2: levels enforced in triage, "Accept the risk" for admins, "Unverified model" on verdicts. D1a to D1c done |

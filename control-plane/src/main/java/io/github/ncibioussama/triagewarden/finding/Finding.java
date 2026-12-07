@@ -45,6 +45,14 @@ class Finding {
 	@Convert(converter = EncryptedText.class)
 	private String snippet;
 
+	/** The same weakness in every scan of the project (roadmap B5); null before B5. */
+	@Column(name = "tracked_id")
+	private UUID trackedId;
+
+	/** Whether the weakness was already known in the project before this scan. */
+	@Column(name = "seen_before")
+	private boolean seenBefore;
+
 	protected Finding() {
 	}
 
@@ -95,5 +103,18 @@ class Finding {
 
 	String getSnippet() {
 		return snippet;
+	}
+
+	void track(UUID trackedId, boolean seenBefore) {
+		this.trackedId = trackedId;
+		this.seenBefore = seenBefore;
+	}
+
+	UUID getTrackedId() {
+		return trackedId;
+	}
+
+	boolean isSeenBefore() {
+		return seenBefore;
 	}
 }
