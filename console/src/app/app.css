@@ -36,6 +36,12 @@
   padding: var(--tw-space-6) var(--tw-space-4) var(--tw-space-4);
   border-right: 1px solid var(--tw-border);
   background: var(--tw-surface);
+  /* The side bar stays in place while the page scrolls, so Settings and
+     Sign out are always visible. It scrolls on its own if the screen is short. */
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow-y: auto;
 }
 
 .brand {
@@ -168,6 +174,9 @@ main:focus {
     padding: var(--tw-space-4);
     border-right: none;
     border-bottom: 1px solid var(--tw-border);
+    position: static;
+    height: auto;
+    overflow-y: visible;
   }
 
   nav {

@@ -312,6 +312,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-02 | Live activity log, drag-and-drop uploads, six workflows in How it works |
 | 2026-12-02 | Roadmap rewritten for the startup; theme scans, DAST leads and a full testing phase added; this file created |
 | 2026-12-04 | B2 scan workers: scan_job queue, encrypted zip input, worker API under /internal, a locked-down scan-worker container with Opengrep and Trivy, job state and Stop on the Findings page |
+| 2026-12-07 | The side bar stays fixed while the page scrolls (sticky, full screen height, scrolls on its own if the screen is short), so Settings and Sign out are always visible. On narrow screens it is still a top bar that scrolls away |
 | 2026-12-02 | B1 projects: project table, reports per project, Projects page and a project picker on Findings |
 | 2026-12-02 | D1c part 2: levels enforced in triage, "Accept the risk" for admins, "Unverified model" on verdicts. D1a to D1c done |
 | 2026-12-02 | D1c part 1: qualification of client providers and their level (Recommended / Allowed with warning / Blocked / Not measured) shown in Settings. Enforcement is part 2 |
