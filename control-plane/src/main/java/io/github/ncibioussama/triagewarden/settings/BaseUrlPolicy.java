@@ -1,6 +1,5 @@
 package io.github.ncibioussama.triagewarden.settings;
 
-import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -88,23 +87,9 @@ class BaseUrlPolicy {
 			throw SettingsException.invalid("base_url_unresolvable");
 		}
 		for (InetAddress address : addresses) {
-			if (isPrivate(address)) {
+			if (PrivateAddresses.isPrivate(address)) {
 				throw SettingsException.invalid("base_url_private_address");
 			}
 		}
-	}
-
-	private static boolean isPrivate(InetAddress address) {
-		if (address.isLoopbackAddress() || address.isAnyLocalAddress() || address.isLinkLocalAddress()
-				|| address.isSiteLocalAddress() || address.isMulticastAddress()) {
-			return true;
-		}
-		byte[] bytes = address.getAddress();
-		if (address instanceof Inet6Address) {
-			// fc00::/7: unique local addresses, the IPv6 private range.
-			return (bytes[0] & 0xfe) == 0xfc;
-		}
-		// 100.64.0.0/10: shared address space, used inside provider networks.
-		return (bytes[0] & 0xff) == 100 && (bytes[1] & 0xc0) == 64;
 	}
 }

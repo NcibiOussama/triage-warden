@@ -77,6 +77,7 @@ The main Spring test classes, by feature:
 | Same finding over time (B5) | `FindingHistoryTests` |
 | Triage a whole report (B6) | `BatchTriageApiTests` |
 | GitHub connection (B4a) | `GitHubConnectionTests` (a fake GitHub that checks the App's signed token), `GitHubAppTests` |
+| GitLab connection (B4b) | `GitLabConnectionTests` (a fake GitLab: token scopes, private addresses, encrypted storage, revoked token) |
 
 Evaluation (not in the pipeline): `evals/run_eval.py` on the OWASP
 Benchmark sample. Last result: 87% correct with source context. Run it again
@@ -212,6 +213,19 @@ Needs a GitHub App: follow [github-app.md](github-app.md).
 | 4e.8 | As a Reviewer: Organisation page; Findings page. | No Code sources card; the Scan a repository tab works. |
 | 4e.9 | **Disconnect** (admin). | The account disappears; the hint says to also uninstall the App on GitHub. |
 
+
+### 2.4f Scan a GitLab repository (B4b)
+
+Needs a GitLab account and a token: follow [gitlab.md](gitlab.md).
+
+| # | Step | Expected |
+|---|---|---|
+| 4f.1 | Organisation as an admin: in **Code sources → GitLab**, keep `https://gitlab.com`, paste a token with only `read_api`, press **Connect GitLab**. | "GitLab is connected"; the account is listed as "GitLab · gitlab.com" with the token's end date. The token field is empty again. |
+| 4f.2 | Do it again with a token that has the `api` scope. | "This token could change things on GitLab…"; nothing is saved. |
+| 4f.3 | Type `http://gitlab.com`, then `https://10.0.0.5`. | "must start with https://" / "inside a private network". |
+| 4f.4 | Findings → **Scan a repository**: pick a project marked "(GitLab)", branch empty, **Scan the repository**. | A report "group/project@main" appears: Queued, Scanning, Scanned. No "project-main-commit/" folder in paths. |
+| 4f.5 | Revoke the token on GitLab, then open the repository list. | The GitLab projects are gone from the list; a scan says "GitLab refused this token". |
+| 4f.6 | Connect again with a new token for the same account. | The same row, with the new end date. |
 ### 2.5 Triage and activity log (steps 5, 7, 8)
 
 | # | Step | Expected |

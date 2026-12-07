@@ -1,17 +1,20 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { MessageKey, en } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
 
-/** A Git host account connected to the organisation (roadmap B4a). */
+/** A Git host account connected to the organisation (roadmap B4a GitHub, B4b GitLab). */
 export interface GitConnection {
   id: string;
-  provider: string;
+  provider: 'GITHUB' | 'GITLAB';
   accountLogin: string;
   accountType: string;
+  /** GitLab only: the server, and when the token stops working (null: never). */
+  baseUrl: string | null;
+  tokenExpiresAt: string | null;
   createdBy: string;
   createdAt: string;
 }
@@ -25,6 +28,8 @@ export interface GitOverview {
  * The GitHub accounts connected to the organisation, for admins. "Connect
  * GitHub" opens GitHub's install page for our App; GitHub sends the admin
  * back to /api/git/github/callback, which returns here with ?git=<result>.
+ * GitLab has no app to install: the admin gives a read-only access token,
+ * which the server checks with GitLab and stores encrypted.
  */
 @Component({
   selector: 'app-git-connections',
@@ -52,7 +57,8 @@ export interface GitOverview {
         @if (overview(); as view) {
           @if (!view.githubEnabled) {
             <p class="tw-muted git-disabled">{{ t('git.disabled') }}</p>
-          } @else if (view.connections.length === 0) {
+          }
+          @if (view.connections.length === 0) {
             <p class="tw-muted git-none">{{ t('git.none') }}</p>
           }
         }
@@ -72,7 +78,19 @@ export interface GitOverview {
                 <tr>
                   <td>
                     <code>{{ connection.accountLogin }}</code>
-                    <span class="tw-muted small"> GitHub · {{ connection.accountType }}</span>
+                    @if (connection.provider === 'GITLAB') {
+                      <span class="tw-muted small"> GitLab · {{ host(connection.baseUrl) }} · {{ connection.accountType }}</span>
+                      @if (connection.tokenExpiresAt; as expires) {
+                        <br />
+                        <span class="git-expiry" [class.tw-badge]="expired(expires)" [class.tw-badge--critical]="expired(expires)"
+                              [class.tw-muted]="!expired(expires)" [class.small]="!expired(expires)">
+                          {{ t(expired(expires) ? 'git.gitlab.expired' : 'git.gitlab.expires', {
+                            date: (expires | date: 'mediumDate' : 'UTC' : i18n.lang()) ?? expires }) }}
+                        </span>
+                      }
+                    } @else {
+                      <span class="tw-muted small"> GitHub · {{ connection.accountType }}</span>
+                    }
                   </td>
                   <td class="tw-muted small">
                     {{ connection.createdBy }}, {{ connection.createdAt | date: 'mediumDate' : undefined : i18n.lang() }}
@@ -98,8 +116,35 @@ export interface GitOverview {
             </tbody>
           </table>
         </div>
-        <p class="tw-card__body tw-muted small">{{ t('git.uninstallHint') }}</p>
+        <div class="tw-card__body">
+          @if (hasProvider('GITHUB')) {
+            <p class="tw-muted small">{{ t('git.uninstallHint') }}</p>
+          }
+          @if (hasProvider('GITLAB')) {
+            <p class="tw-muted small">{{ t('git.gitlab.revokeHint') }}</p>
+          }
+        </div>
       }
+      <form class="tw-card__body git-gitlab" (submit)="connectGitLab($event)">
+        <h3>{{ t('git.gitlab.title') }}</h3>
+        <p class="tw-muted small">{{ t('git.gitlab.help') }}</p>
+        <div class="tw-field">
+          <label for="gitlab-address">{{ t('git.gitlab.address') }}</label>
+          <input id="gitlab-address" class="tw-input" type="url" maxlength="255" autocomplete="off"
+                 [value]="gitlabAddress()" (input)="gitlabAddress.set($any($event.target).value)" />
+          <span class="tw-field__help">{{ t('git.gitlab.addressHelp') }}</span>
+        </div>
+        <div class="tw-field">
+          <label for="gitlab-token">{{ t('git.gitlab.token') }}</label>
+          <input id="gitlab-token" class="tw-input" type="password" maxlength="255" autocomplete="off"
+                 spellcheck="false" [value]="gitlabToken()" (input)="gitlabToken.set($any($event.target).value)" />
+          <span class="tw-field__help">{{ t('git.gitlab.tokenHelp') }}</span>
+        </div>
+        <button type="submit" class="tw-btn tw-btn--primary tw-btn--sm git-gitlab-connect"
+                [disabled]="savingGitLab() || !gitlabToken().trim()">
+          {{ t(savingGitLab() ? 'git.gitlab.checking' : 'git.gitlab.connect') }}
+        </button>
+      </form>
     </section>
   `,
 })
@@ -115,6 +160,10 @@ export class GitConnectionsCard {
   protected readonly connected = signal(false);
   protected readonly opening = signal(false);
   protected readonly confirming = signal<string | null>(null);
+  protected readonly gitlabAddress = signal('https://gitlab.com');
+  protected readonly gitlabToken = signal('');
+  protected readonly savingGitLab = signal(false);
+  private readonly providers = computed(() => new Set(this.overview()?.connections.map((c) => c.provider) ?? []));
 
   constructor() {
     // The answer of the GitHub install, passed back in the address.
@@ -145,6 +194,49 @@ export class GitConnectionsCard {
         this.error.set(gitError(failure));
       },
     });
+  }
+
+  /** Sends the token to our server only; it is checked with GitLab there, then stored encrypted. */
+  protected connectGitLab(event: Event): void {
+    event.preventDefault();
+    if (this.savingGitLab() || !this.gitlabToken().trim()) {
+      return;
+    }
+    this.savingGitLab.set(true);
+    this.error.set(null);
+    this.result.set(null);
+    this.http
+      .post<GitConnection>('/api/git/gitlab', { baseUrl: this.gitlabAddress().trim(), token: this.gitlabToken().trim() })
+      .subscribe({
+        next: () => {
+          this.savingGitLab.set(false);
+          // The token is not kept in the page once saved.
+          this.gitlabToken.set('');
+          this.connected.set(true);
+          this.result.set('git.result.gitlab_connected');
+          this.load();
+        },
+        error: (failure: HttpErrorResponse) => {
+          this.savingGitLab.set(false);
+          this.error.set(gitError(failure));
+        },
+      });
+  }
+
+  protected hasProvider(provider: GitConnection['provider']): boolean {
+    return this.providers().has(provider);
+  }
+
+  protected host(baseUrl: string | null): string {
+    try {
+      return baseUrl ? new URL(baseUrl).host : '';
+    } catch {
+      return baseUrl ?? '';
+    }
+  }
+
+  protected expired(date: string): boolean {
+    return date < new Date().toISOString().slice(0, 10);
   }
 
   protected disconnect(connection: GitConnection): void {
