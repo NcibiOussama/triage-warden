@@ -16,10 +16,57 @@
 
 @if (canReview()) {
 <section class="tw-card">
-  <div class="tw-card__header">
-    <h2>{{ t('findings.import.title') }}</h2>
+  <div class="tw-card__header add-header">
+    <h2>{{ t('findings.add.title') }}</h2>
+    <div class="tw-tabs" role="tablist" [attr.aria-label]="t('findings.add.tabs')" (keydown)="onTabKey($event)">
+      @for (tab of addTabs; track tab.id) {
+        <button
+          type="button"
+          role="tab"
+          class="tw-tab"
+          [id]="'add-tab-' + tab.id"
+          [attr.aria-selected]="tab.id === addMode()"
+          [attr.aria-controls]="'add-panel-' + tab.id"
+          [attr.tabindex]="tab.id === addMode() ? 0 : -1"
+          (click)="chooseMode(tab.id)"
+        >
+          {{ t(tab.label) }}
+        </button>
+      }
+    </div>
   </div>
-  <form class="tw-card__body import" (submit)="importFile($event)" novalidate>
+  @if (addMode() === 'scan') {
+  <form
+    class="tw-card__body import"
+    id="add-panel-scan"
+    role="tabpanel"
+    aria-labelledby="add-tab-scan"
+    (submit)="scanCode($event)"
+    novalidate
+  >
+    <app-file-drop
+      inputId="code-zip"
+      accept=".zip,application/zip"
+      [label]="t('findings.scan.file')"
+      [help]="t('findings.scan.help')"
+      [(file)]="codeZip"
+    />
+    <button type="submit" class="tw-btn tw-btn--primary" [disabled]="importing()">
+      {{ t(importing() ? 'findings.scan.sending' : 'findings.scan.button') }}
+    </button>
+    @if (error(); as message) {
+      <p class="tw-alert tw-alert--danger wide" role="alert">{{ t(message) }}</p>
+    }
+  </form>
+  } @else {
+  <form
+    class="tw-card__body import"
+    id="add-panel-import"
+    role="tabpanel"
+    aria-labelledby="add-tab-import"
+    (submit)="importFile($event)"
+    novalidate
+  >
     <app-file-drop
       inputId="sarif-file"
       accept=".sarif,.json,application/json"
@@ -41,6 +88,7 @@
       <p class="tw-alert tw-alert--danger wide" role="alert">{{ t(message) }}</p>
     }
   </form>
+  }
 </section>
 
 }

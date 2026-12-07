@@ -147,6 +147,12 @@ describe('FindingsPage', () => {
     return found;
   }
 
+  /** The import form is on the second tab, "Import a report". */
+  async function importTab(): Promise<void> {
+    element.querySelector<HTMLButtonElement>('#add-tab-import')!.click();
+    await fixture.whenStable();
+  }
+
   function pick(file: File | null, field = '#sarif-file'): void {
     const input = element.querySelector<HTMLInputElement>(field)!;
     Object.defineProperty(input, 'files', {
@@ -155,6 +161,59 @@ describe('FindingsPage', () => {
     });
     input.dispatchEvent(new Event('change'));
   }
+
+  it('opens on "Scan my code" and sends a zip to be scanned', async () => {
+    await loaded([]);
+    expect(element.querySelector('#add-tab-scan')!.getAttribute('aria-selected')).toBe('true');
+
+    pick(new File(['PK'], 'code.zip'), '#code-zip');
+    button('Start the scan').click();
+    const sent = http.expectOne({ method: 'POST', url: `${API}/code` });
+    expect((sent.request.body as FormData).get('source')).toBeInstanceOf(File);
+    expect((sent.request.body as FormData).get('file')).toBeNull();
+    sent.flush({ ...SCAN, total: 0, job: { status: 'QUEUED', error: null } });
+    await loaded([{ ...SCAN, total: 0, job: { status: 'QUEUED', error: null } }], { ...FINDINGS, items: [], total: 0 });
+
+    expect(element.querySelector('.job')!.textContent).toContain('Queued');
+  });
+
+  it('asks for a zip before scanning, and explains a refusal of the server', async () => {
+    await loaded([]);
+    button('Start the scan').click();
+    await fixture.whenStable();
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('Choose a zip');
+
+    pick(new File(['PK'], 'code.zip'), '#code-zip');
+    button('Start the scan').click();
+    http
+      .expectOne(`${API}/code`)
+      .flush({ code: 'too_many_scans' }, { status: 429, statusText: 'Too Many Requests' });
+    await fixture.whenStable();
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('Five scans are already waiting');
+  });
+
+  it('refuses a zip over 50 MB without calling the server', async () => {
+    await loaded([]);
+    const big = new File(['x'], 'big.zip');
+    Object.defineProperty(big, 'size', { value: 50 * 1024 * 1024 + 1 });
+    pick(big, '#code-zip');
+
+    button('Start the scan').click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('larger than 50 MB');
+  });
+
+  it('moves between the two tabs with the arrow keys', async () => {
+    await loaded([]);
+    const tabs = element.querySelector('[role=tablist]')!;
+    tabs.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await fixture.whenStable();
+
+    expect(element.querySelector('#add-tab-import')!.getAttribute('aria-selected')).toBe('true');
+    expect(element.querySelector('#sarif-file')).not.toBeNull();
+    expect(element.querySelector('#code-zip')).toBeNull();
+  });
 
   it('invites to import when there is no report', async () => {
     await loaded([]);
@@ -195,6 +254,7 @@ describe('FindingsPage', () => {
 
   it('uploads the chosen file and then shows the new report', async () => {
     await loaded([]);
+    await importTab();
     const file = new File(['{"runs":[]}'], 'new.sarif');
     pick(file);
     button('Import').click();
@@ -210,6 +270,7 @@ describe('FindingsPage', () => {
 
   it('sends the source code with the report when a zip is chosen', async () => {
     await loaded([]);
+    await importTab();
     pick(new File(['{"runs":[]}'], 'new.sarif'));
     pick(new File(['zip bytes'], 'project.zip'), '#source-zip');
     button('Import').click();
@@ -226,6 +287,7 @@ describe('FindingsPage', () => {
 
   it('sends no source field when no zip is chosen, and says the model sees little', async () => {
     await loaded([]);
+    await importTab();
     pick(new File(['{"runs":[]}'], 'new.sarif'));
     button('Import').click();
 
@@ -239,6 +301,7 @@ describe('FindingsPage', () => {
 
   it('refuses a source archive over 50 MB without calling the server', async () => {
     await loaded([]);
+    await importTab();
     pick(new File(['{}'], 'new.sarif'));
     const big = new File(['x'], 'big.zip');
     Object.defineProperty(big, 'size', { value: 50 * 1024 * 1024 + 1 });
@@ -270,6 +333,7 @@ describe('FindingsPage', () => {
 
   it('asks for a file before importing', async () => {
     await loaded([]);
+    await importTab();
 
     button('Import').click();
     await fixture.whenStable();
@@ -279,6 +343,7 @@ describe('FindingsPage', () => {
 
   it('refuses a file over 10 MB without calling the server', async () => {
     await loaded([]);
+    await importTab();
     const big = new File(['x'], 'big.sarif');
     Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 });
     pick(big);
@@ -291,6 +356,7 @@ describe('FindingsPage', () => {
 
   it('explains why the server refused a file', async () => {
     await loaded([]);
+    await importTab();
     pick(new File(['hello'], 'notes.sarif'));
     button('Import').click();
 

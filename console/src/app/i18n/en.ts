@@ -318,7 +318,16 @@ export const en = {
 
   'findings.title': 'Findings',
   'findings.subtitle': 'What the scanners reported. Import a report to see its findings.',
-  'findings.import.title': 'Import a report',
+  'findings.add.title': 'Add findings',
+  'findings.add.tabs': 'How to add findings',
+  'findings.tab.scan': 'Scan my code',
+  'findings.tab.import': 'Import a report',
+  'findings.scan.file': 'Source code (zip)',
+  'findings.scan.help':
+    'We run Opengrep (weaknesses in the code) and Trivy (vulnerable dependencies, risky configuration, secrets) on it, in an isolated worker with no internet. 50 MB at most; the zip is deleted after the scan.',
+  'findings.scan.button': 'Start the scan',
+  'findings.scan.sending': 'Sending',
+  'findings.error.noZip': 'Choose a zip of your source code first.',
   'findings.import.help':
     'A SARIF file, the format that Semgrep and most scanners can produce. Maximum 10 MB.',
   'findings.import.file': 'SARIF file',

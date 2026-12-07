@@ -152,6 +152,21 @@ Role table to check (✓ allowed, ✗ refused):
 | 4.10 | As Admin, delete the project. | The confirmation says how many reports go with it. After confirm, the project and its reports are gone. |
 | 4.11 | As Viewer, open Projects. | List only; no create form, no Rename, no Delete. |
 
+### 2.4b Scan my code (B2, B3)
+
+| # | Step | Expected |
+|---|---|---|
+| 4b.1 | Findings page as a Reviewer. | The "Add findings" card opens on **Scan my code**; **Import a report** is the second tab. Arrow keys move between the tabs. |
+| 4b.2 | Choose a project, drop a zip of source code, press **Start the scan**. | A new report appears at once: **Queued**, then **Scanning**, then **Scanned**. The activity log shows: code received, worker started, Opengrep: n findings, Trivy: n findings, scan finished. |
+| 4b.3 | Open a finding of the scanned report and triage it. | The model sees the source code (it came from the zip). |
+| 4b.4 | Start a scan and press **Stop** while it runs. | **Scan stopped**; no findings are added later. |
+| 4b.5 | Send a file that is not a zip (renamed `.zip`). | "The source code file is not a zip archive." |
+| 4b.6 | Send a zip with a path such as `../../evil.txt`. | **Scan failed**: "The zip could not be read safely". |
+| 4b.7 | Start six scans quickly in one organisation. | The sixth is refused: "Five scans are already waiting". |
+| 4b.8 | Zip with a fake secret (for example `aws_key = "AKIA…"`). | Trivy reports it; the secret is masked in the finding, never shown in full. |
+| 4b.9 | `docker compose stop scan-worker` during a scan. | After about a minute: **Scan failed**, "The scan worker stopped answering". Start it again afterwards. |
+| 4b.10 | As Viewer. | No "Add findings" card, no Stop button. |
+
 ### 2.5 Triage and activity log (steps 5, 7, 8)
 
 | # | Step | Expected |

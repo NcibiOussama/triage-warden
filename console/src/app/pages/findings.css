@@ -128,3 +128,10 @@ td code {
   gap: var(--tw-space-2);
   margin-top: var(--tw-space-2);
 }
+
+.add-header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--tw-space-3);
+  padding-bottom: 0;
+}
