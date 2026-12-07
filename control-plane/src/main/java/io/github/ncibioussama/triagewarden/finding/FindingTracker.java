@@ -210,8 +210,10 @@ class FindingTracker {
 	private Optional<Scan> previousFinished(Scan scan) {
 		List<Scan> candidates = scans.findAllByProjectIdOrderByImportedAtDesc(scan.getProjectId())
 			.stream()
+			// A scan for one theme (roadmap B7) is compared with the last scan for the same theme.
 			.filter((other) -> !other.getId().equals(scan.getId())
-					&& other.getImportedAt().isBefore(scan.getImportedAt()))
+					&& other.getImportedAt().isBefore(scan.getImportedAt())
+					&& java.util.Objects.equals(other.getTheme(), scan.getTheme()))
 			.toList();
 		if (candidates.isEmpty()) {
 			return Optional.empty();

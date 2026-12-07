@@ -51,6 +51,7 @@
       [help]="t('findings.scan.help')"
       [(file)]="codeZip"
     />
+    <app-theme-picker inputId="scan-theme" [lists]="themeLists()" [(value)]="theme" />
     <button type="submit" class="tw-btn tw-btn--primary" [disabled]="importing()">
       {{ t(importing() ? 'findings.scan.sending' : 'findings.scan.button') }}
     </button>
@@ -98,6 +99,7 @@
           />
           <span class="tw-field__help">{{ t('findings.repo.refHelp') }}</span>
         </div>
+        <app-theme-picker inputId="repo-theme" [lists]="themeLists()" [(value)]="theme" />
         <button type="submit" class="tw-btn tw-btn--primary" [disabled]="importing()">
           {{ t(importing() ? 'findings.repo.sending' : 'findings.repo.button') }}
         </button>
@@ -132,6 +134,7 @@
       [help]="t('findings.import.sourceHelp')"
       [(file)]="source"
     />
+    <app-theme-picker inputId="import-theme" [lists]="themeLists()" [(value)]="theme" />
     <button type="submit" class="tw-btn tw-btn--primary" [disabled]="importing()">
       {{ t(importing() ? 'findings.import.importing' : 'findings.import.button') }}
     </button>
@@ -182,6 +185,9 @@
               </span>
             }
             <span class="tw-field__help">
+              @if (scan.theme) {
+                <span class="looked-for">{{ t('findings.theme.lookedFor', { theme: themeName(scan.theme) }) }}</span>
+              }
               {{ t('findings.importedAt', { date: date(scan.importedAt), tool: scan.tool }) }}.
               @if (scan.sourceFiles > 0) {
                 {{ t('findings.withSource', { count: scan.sourceFiles }) }}.
@@ -277,6 +283,27 @@
 
         <p class="tw-card__body notice"><span class="tw-alert">{{ t('triage.notice') }}</span></p>
 
+        @if (groups().length > 0) {
+          <div class="tw-card__body theme-groups" role="group" [attr.aria-label]="t('findings.theme.groups')">
+            <span class="tw-muted small">
+              {{ t('findings.theme.groupedBy', { list: themeSummary()!.listTitle + ' ' + themeSummary()!.edition }) }}
+            </span>
+            <button type="button" class="tw-btn tw-btn--sm theme-all" [class.tw-btn--primary]="item() === null"
+                    [attr.aria-pressed]="item() === null" (click)="chooseItem(null)">
+              {{ t('findings.theme.allItems') }}
+            </button>
+            @for (group of groups(); track group.id) {
+              <button type="button" class="tw-btn tw-btn--sm theme-group" [class.tw-btn--primary]="item() === group.id"
+                      [attr.aria-pressed]="item() === group.id" (click)="chooseItem(group.id)">
+                {{ group.id }} {{ group.title }} <span class="tw-muted">({{ group.count }})</span>
+              </button>
+            }
+            @if (themeSummary()!.ungrouped > 0 && !themeSummary()!.theme) {
+              <span class="tw-muted small">{{ t('findings.theme.ungrouped', { count: themeSummary()!.ungrouped }) }}</span>
+            }
+          </div>
+        }
+
         @if (page(); as result) {
           @if (result.total === 0) {
             <p class="tw-card__body tw-muted">{{ t('findings.noFinding') }}</p>
@@ -302,6 +329,9 @@
                       </td>
                       <td>
                         <code>{{ finding.ruleId }}</code>
+                        @for (id of finding.themeItems ?? []; track id) {
+                          <span class="tw-badge theme-item">{{ id }}</span>
+                        }
                         @if (scan.newCount != null && !finding.seenBefore) {
                           <span class="tw-badge tw-badge--brand new" [attr.title]="t('findings.newHelp')">
                             {{ t('findings.new') }}

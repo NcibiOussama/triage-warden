@@ -1,0 +1,291 @@
+{
+  "id": "cwe-top25-2024",
+  "title": "CWE Top 25",
+  "edition": "2024",
+  "source": "https://cwe.mitre.org/top25/archive/2024/2024_cwe_top25.html",
+  "items": [
+    {
+      "id": "CWE-79",
+      "title": "#1 Cross-site Scripting",
+      "match": [
+        "CWE-79",
+        "CWE-80"
+      ],
+      "checklist": [
+        "Is this really cross-site scripting (CWE-79), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-787",
+      "title": "#2 Out-of-bounds Write",
+      "match": [
+        "CWE-787"
+      ],
+      "checklist": [
+        "Is this really out-of-bounds write (CWE-787), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-89",
+      "title": "#3 SQL Injection",
+      "match": [
+        "CWE-89",
+        "CWE-564"
+      ],
+      "checklist": [
+        "Is this really sql injection (CWE-89), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-352",
+      "title": "#4 Cross-Site Request Forgery",
+      "match": [
+        "CWE-352"
+      ],
+      "checklist": [
+        "Is this really cross-site request forgery (CWE-352), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-22",
+      "title": "#5 Path Traversal",
+      "match": [
+        "CWE-22",
+        "CWE-23",
+        "CWE-35"
+      ],
+      "checklist": [
+        "Is this really path traversal (CWE-22), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-125",
+      "title": "#6 Out-of-bounds Read",
+      "match": [
+        "CWE-125"
+      ],
+      "checklist": [
+        "Is this really out-of-bounds read (CWE-125), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-78",
+      "title": "#7 OS Command Injection",
+      "match": [
+        "CWE-78"
+      ],
+      "checklist": [
+        "Is this really os command injection (CWE-78), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-416",
+      "title": "#8 Use After Free",
+      "match": [
+        "CWE-416"
+      ],
+      "checklist": [
+        "Is this really use after free (CWE-416), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-862",
+      "title": "#9 Missing Authorization",
+      "match": [
+        "CWE-862"
+      ],
+      "checklist": [
+        "Is this really missing authorization (CWE-862), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-434",
+      "title": "#10 Unrestricted Upload of Dangerous Files",
+      "match": [
+        "CWE-434"
+      ],
+      "checklist": [
+        "Is this really unrestricted upload of dangerous files (CWE-434), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-94",
+      "title": "#11 Code Injection",
+      "match": [
+        "CWE-94",
+        "CWE-95"
+      ],
+      "checklist": [
+        "Is this really code injection (CWE-94), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-20",
+      "title": "#12 Improper Input Validation",
+      "match": [
+        "CWE-20"
+      ],
+      "checklist": [
+        "Is this really improper input validation (CWE-20), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-77",
+      "title": "#13 Command Injection",
+      "match": [
+        "CWE-77"
+      ],
+      "checklist": [
+        "Is this really command injection (CWE-77), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-287",
+      "title": "#14 Improper Authentication",
+      "match": [
+        "CWE-287"
+      ],
+      "checklist": [
+        "Is this really improper authentication (CWE-287), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-269",
+      "title": "#15 Improper Privilege Management",
+      "match": [
+        "CWE-269"
+      ],
+      "checklist": [
+        "Is this really improper privilege management (CWE-269), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-502",
+      "title": "#16 Deserialization of Untrusted Data",
+      "match": [
+        "CWE-502"
+      ],
+      "checklist": [
+        "Is this really deserialization of untrusted data (CWE-502), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-200",
+      "title": "#17 Exposure of Sensitive Information",
+      "match": [
+        "CWE-200"
+      ],
+      "checklist": [
+        "Is this really exposure of sensitive information (CWE-200), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-863",
+      "title": "#18 Incorrect Authorization",
+      "match": [
+        "CWE-863"
+      ],
+      "checklist": [
+        "Is this really incorrect authorization (CWE-863), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-918",
+      "title": "#19 Server-Side Request Forgery",
+      "match": [
+        "CWE-918"
+      ],
+      "checklist": [
+        "Is this really server-side request forgery (CWE-918), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-119",
+      "title": "#20 Memory Buffer Errors",
+      "match": [
+        "CWE-119"
+      ],
+      "checklist": [
+        "Is this really memory buffer errors (CWE-119), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-476",
+      "title": "#21 NULL Pointer Dereference",
+      "match": [
+        "CWE-476"
+      ],
+      "checklist": [
+        "Is this really null pointer dereference (CWE-476), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-798",
+      "title": "#22 Use of Hard-coded Credentials",
+      "match": [
+        "CWE-798",
+        "CWE-259",
+        "CWE-321"
+      ],
+      "checklist": [
+        "Is this really use of hard-coded credentials (CWE-798), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-190",
+      "title": "#23 Integer Overflow",
+      "match": [
+        "CWE-190"
+      ],
+      "checklist": [
+        "Is this really integer overflow (CWE-190), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-400",
+      "title": "#24 Uncontrolled Resource Consumption",
+      "match": [
+        "CWE-400",
+        "CWE-770"
+      ],
+      "checklist": [
+        "Is this really uncontrolled resource consumption (CWE-400), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    },
+    {
+      "id": "CWE-306",
+      "title": "#25 Missing Authentication for Critical Function",
+      "match": [
+        "CWE-306"
+      ],
+      "checklist": [
+        "Is this really missing authentication for critical function (CWE-306), reachable with data an attacker controls?",
+        "Is there a check, an escape or a safe API on every path to the flagged line?"
+      ]
+    }
+  ]
+}

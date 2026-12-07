@@ -131,6 +131,11 @@ class ScanJobService {
 	 * no findings and the state "Queued".
 	 */
 	ScanView enqueue(UUID projectId, String fileName, byte[] zip) {
+		return enqueue(projectId, fileName, zip, null);
+	}
+
+	/** @param theme what to look for (roadmap B7); null: everything */
+	ScanView enqueue(UUID projectId, String fileName, byte[] zip, String theme) {
 		if (!enabled()) {
 			throw new FindingException(HttpStatus.SERVICE_UNAVAILABLE, "scanning_disabled");
 		}
@@ -144,7 +149,7 @@ class ScanJobService {
 			if (jobs.countByOrganisationIdAndStatus(organisation, Status.QUEUED) >= maxQueued) {
 				throw new FindingException(HttpStatus.TOO_MANY_REQUESTS, "too_many_scans");
 			}
-			Scan scan = scans.createPending(projectId, fileName, TOOLS);
+			Scan scan = scans.createPending(projectId, fileName, TOOLS, theme);
 			ScanJob job = jobs.save(new ScanJob(UUID.randomUUID(), organisation, scan.getId(), Instant.now()));
 			inputs.save(new ScanJobInput(job.getId(), cipher.encryptBytes(zip)));
 			activity.record(scan.getId(), null, Level.INFO, "scan.queued", Map.of("file", scan.getName()));

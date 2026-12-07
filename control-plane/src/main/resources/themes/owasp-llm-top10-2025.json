@@ -1,0 +1,121 @@
+{
+  "id": "owasp-llm-top10-2025",
+  "title": "OWASP Top 10 for LLM Applications",
+  "edition": "2025",
+  "source": "https://genai.owasp.org/llm-top-10/",
+  "items": [
+    {
+      "id": "LLM01",
+      "title": "Prompt Injection",
+      "match": [
+        "OWASP-LLM01:2025",
+        "CWE-1427"
+      ],
+      "checklist": [
+        "Does text from a user, a web page, a file or a tool result reach the prompt?",
+        "Is it kept apart from the instructions (system prompt, markers) and never trusted as an instruction?",
+        "Can the model's answer trigger an action without a check?"
+      ]
+    },
+    {
+      "id": "LLM02",
+      "title": "Sensitive Information Disclosure",
+      "match": [
+        "OWASP-LLM02:2025"
+      ],
+      "checklist": [
+        "Do secrets, personal data or other users' data go into the prompt or the answer?",
+        "Is the answer filtered before it is shown or stored?"
+      ]
+    },
+    {
+      "id": "LLM03",
+      "title": "Supply Chain",
+      "match": [
+        "OWASP-LLM03:2025"
+      ],
+      "checklist": [
+        "Is a model, adapter or dataset loaded from an untrusted source or without a fixed version?",
+        "Is remote code from a model repository allowed to run?"
+      ]
+    },
+    {
+      "id": "LLM04",
+      "title": "Data and Model Poisoning",
+      "match": [
+        "OWASP-LLM04:2025"
+      ],
+      "checklist": [
+        "Can users influence training, fine-tuning or retrieval data without review?",
+        "Are model files loaded in a format that can run code (pickle)?"
+      ]
+    },
+    {
+      "id": "LLM05",
+      "title": "Improper Output Handling",
+      "match": [
+        "OWASP-LLM05:2025",
+        "CWE-1426"
+      ],
+      "checklist": [
+        "Does the model's answer reach code, a shell, SQL, a page or a file path?",
+        "Is it treated as untrusted input there (validated, escaped, parameterised)?"
+      ]
+    },
+    {
+      "id": "LLM06",
+      "title": "Excessive Agency",
+      "match": [
+        "OWASP-LLM06:2025"
+      ],
+      "checklist": [
+        "Which tools can the model call, and can any of them change data, spend money or run code?",
+        "Does a person or a fixed rule approve risky actions?"
+      ]
+    },
+    {
+      "id": "LLM07",
+      "title": "System Prompt Leakage",
+      "match": [
+        "OWASP-LLM07:2025"
+      ],
+      "checklist": [
+        "Does the system prompt hold secrets, keys or rules that only work if hidden?"
+      ]
+    },
+    {
+      "id": "LLM08",
+      "title": "Vector and Embedding Weaknesses",
+      "match": [
+        "OWASP-LLM08:2025"
+      ],
+      "checklist": [
+        "Can a search over embeddings return another tenant's or user's documents?",
+        "Are documents checked before they are added to the index?"
+      ]
+    },
+    {
+      "id": "LLM09",
+      "title": "Misinformation",
+      "match": [
+        "OWASP-LLM09:2025"
+      ],
+      "checklist": [
+        "Is the answer used for a decision without a source, a check or a person in the loop?"
+      ]
+    },
+    {
+      "id": "LLM10",
+      "title": "Unbounded Consumption",
+      "match": [
+        "OWASP-LLM10:2025",
+        "CWE-400",
+        "CWE-770"
+      ],
+      "checklist": [
+        "Are the output length, the number of calls and the input size limited?",
+        "Can one user run up cost for everyone?"
+      ]
+    }
+  ]
+}

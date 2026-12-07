@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
 
 import io.github.ncibioussama.triagewarden.finding.Findings;
+import io.github.ncibioussama.triagewarden.finding.ThemeCatalog;
 import io.github.ncibioussama.triagewarden.organisation.AuditLog;
 import io.github.ncibioussama.triagewarden.organisation.OrganisationCipher;
 
@@ -57,8 +58,11 @@ class GitConnectionService {
 
 	private final AuditLog audit;
 
+	private final ThemeCatalog themes;
+
 	GitConnectionService(GitHubApp github, GitLabClient gitlab, OrganisationCipher cipher, JdbcTemplate jdbc,
-			Findings findings, AuditLog audit) {
+			Findings findings, AuditLog audit, ThemeCatalog themes) {
+		this.themes = themes;
 		this.github = github;
 		this.gitlab = gitlab;
 		this.cipher = cipher;
@@ -219,7 +223,11 @@ class GitConnectionService {
 	 * Downloads a repository at a branch (its default one when none is given)
 	 * and queues its scan. Returns the id of the new report.
 	 */
-	UUID scan(UUID connectionId, String fullName, String ref, UUID projectId) {
+	UUID scan(UUID connectionId, String fullName, String ref, UUID projectId, String theme) {
+		// Checked before the download: an unknown theme should not cost one.
+		if (theme != null && !theme.isBlank() && themes.find(theme).isEmpty()) {
+			throw new GitException(HttpStatus.BAD_REQUEST, "theme_unknown");
+		}
 		Connection connection = connection(connectionId);
 		String name;
 		String wanted;
@@ -243,7 +251,7 @@ class GitConnectionService {
 		}
 		UUID scanId;
 		try {
-			scanId = findings.scanCode(projectId, name + "@" + wanted, zip);
+			scanId = findings.scanCode(projectId, name + "@" + wanted, zip, theme);
 		}
 		catch (IllegalStateException ex) {
 			throw new GitException(statusOf(ex.getMessage()), ex.getMessage());

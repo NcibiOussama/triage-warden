@@ -1,0 +1,215 @@
+{
+  "id": "owasp-top10-2025",
+  "title": "OWASP Top 10",
+  "edition": "2025",
+  "source": "https://owasp.org/Top10/2025/",
+  "items": [
+    {
+      "id": "A01",
+      "title": "Broken Access Control",
+      "match": [
+        "OWASP-A01:2025",
+        "OWASP-A01:2021",
+        "CWE-22",
+        "CWE-23",
+        "CWE-35",
+        "CWE-59",
+        "CWE-200",
+        "CWE-284",
+        "CWE-285",
+        "CWE-352",
+        "CWE-425",
+        "CWE-601",
+        "CWE-639",
+        "CWE-862",
+        "CWE-863",
+        "CWE-918",
+        "CWE-922"
+      ],
+      "checklist": [
+        "Is there an authorisation check on this path, for this user and this object (not only a login check)?",
+        "Can the user change an id, a path or a URL to reach data or a host that is not theirs?",
+        "Is the check done on the server, not only hidden in the interface?"
+      ]
+    },
+    {
+      "id": "A02",
+      "title": "Security Misconfiguration",
+      "match": [
+        "OWASP-A02:2025",
+        "OWASP-A05:2021",
+        "KIND-misconfiguration",
+        "CWE-16",
+        "CWE-611",
+        "CWE-614",
+        "CWE-942",
+        "CWE-1004"
+      ],
+      "checklist": [
+        "Is this setting used in production, or only in tests or examples?",
+        "Is a safe default turned off (XML entities, CORS, cookie flags, debug mode, TLS checks)?",
+        "Can an attacker reach the feature this setting controls?"
+      ]
+    },
+    {
+      "id": "A03",
+      "title": "Software Supply Chain Failures",
+      "match": [
+        "OWASP-A03:2025",
+        "OWASP-A06:2021",
+        "KIND-dependency",
+        "CWE-1104",
+        "CWE-1395"
+      ],
+      "checklist": [
+        "Is the vulnerable library really shipped, or only used for tests or builds?",
+        "Does the code call the vulnerable part of the library?",
+        "Is a fixed version available?"
+      ]
+    },
+    {
+      "id": "A04",
+      "title": "Cryptographic Failures",
+      "match": [
+        "OWASP-A04:2025",
+        "OWASP-A02:2021",
+        "CWE-261",
+        "CWE-295",
+        "CWE-319",
+        "CWE-321",
+        "CWE-326",
+        "CWE-327",
+        "CWE-328",
+        "CWE-330",
+        "CWE-338",
+        "CWE-916"
+      ],
+      "checklist": [
+        "Does this weak algorithm, key or random value protect a secret, a password or a security decision?",
+        "Is it used only for a checksum, a cache key or a test, where it is harmless?",
+        "Is data sent or stored in clear text when it should not be?"
+      ]
+    },
+    {
+      "id": "A05",
+      "title": "Injection",
+      "match": [
+        "OWASP-A05:2025",
+        "OWASP-A03:2021",
+        "CWE-74",
+        "CWE-77",
+        "CWE-78",
+        "CWE-79",
+        "CWE-80",
+        "CWE-89",
+        "CWE-90",
+        "CWE-94",
+        "CWE-95",
+        "CWE-564",
+        "CWE-643",
+        "CWE-917",
+        "CWE-1336"
+      ],
+      "checklist": [
+        "Does a value controlled by a user reach the query, command, page or interpreter?",
+        "Is it passed as a parameter, escaped or validated against a fixed list on every path?",
+        "Could the value be a constant or come only from trusted configuration?"
+      ]
+    },
+    {
+      "id": "A06",
+      "title": "Insecure Design",
+      "match": [
+        "OWASP-A06:2025",
+        "OWASP-A04:2021",
+        "CWE-209",
+        "CWE-256",
+        "CWE-501",
+        "CWE-522"
+      ],
+      "checklist": [
+        "Is a security rule missing from the design itself (limits, steps that can be skipped, trust between parts)?",
+        "Would correct code still be unsafe because of how the feature works?"
+      ]
+    },
+    {
+      "id": "A07",
+      "title": "Authentication Failures",
+      "match": [
+        "OWASP-A07:2025",
+        "OWASP-A07:2021",
+        "KIND-secret",
+        "CWE-259",
+        "CWE-287",
+        "CWE-307",
+        "CWE-384",
+        "CWE-521",
+        "CWE-613",
+        "CWE-640",
+        "CWE-798",
+        "CWE-1391"
+      ],
+      "checklist": [
+        "Is this a real credential, or a placeholder, a test value or an example?",
+        "Can a request skip the login, or guess or reuse a session?",
+        "Are failed attempts limited?"
+      ]
+    },
+    {
+      "id": "A08",
+      "title": "Software or Data Integrity Failures",
+      "match": [
+        "OWASP-A08:2025",
+        "OWASP-A08:2021",
+        "CWE-345",
+        "CWE-494",
+        "CWE-502",
+        "CWE-829",
+        "CWE-915"
+      ],
+      "checklist": [
+        "Does data that a user or another system controls get deserialised, loaded as code or trusted without a signature?",
+        "Is the type of the object limited to a safe list?"
+      ]
+    },
+    {
+      "id": "A09",
+      "title": "Security Logging and Alerting Failures",
+      "match": [
+        "OWASP-A09:2025",
+        "OWASP-A09:2021",
+        "CWE-117",
+        "CWE-223",
+        "CWE-532",
+        "CWE-778"
+      ],
+      "checklist": [
+        "Does a log line contain a secret or personal data?",
+        "Can a user write new lines into the log (line breaks not removed)?",
+        "Is a security event left without a log or an alert?"
+      ]
+    },
+    {
+      "id": "A10",
+      "title": "Mishandling of Exceptional Conditions",
+      "match": [
+        "OWASP-A10:2025",
+        "CWE-248",
+        "CWE-252",
+        "CWE-390",
+        "CWE-391",
+        "CWE-396",
+        "CWE-397",
+        "CWE-476",
+        "CWE-703",
+        "CWE-754",
+        "CWE-755"
+      ],
+      "checklist": [
+        "Does an error leave the system open (fail open) or half-updated?",
+        "Is an error swallowed so a security check is skipped?",
+        "Does an error message show internal details to the user?"
+      ]
+    }
+  ]
+}

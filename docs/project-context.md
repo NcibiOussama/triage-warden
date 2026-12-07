@@ -257,11 +257,27 @@ be refused. A refusal is reported today as `provider_refused`.
      fingerprint ── already in the project? ── yes ─► seen before: verdict and review kept
                                             └─ no ──► new finding ("New" badge)
   ```
-- **Theme scan (planned):** the client picks a list or one item. The item
-  selects scanner rules by their CWE and OWASP tags and gives the agent a
-  checklist for it. Some risks, such as broken access control, are poorly
-  found by pattern rules; there the agent's checklist does most of the work,
-  and it must be measured.
+- **Theme scan (B7):** the client picks "everything", a whole list or one
+  item of it. Each list is a JSON file in `control-plane/.../themes/`: every
+  item says which classes it matches and what the agent must check.
+
+  ```
+  scanner rule tags ("CWE-89", "OWASP-A05:2025-Injection", "vulnerability")
+          │ read by SarifParser (only CWE, OWASP and 3 scanner kinds)
+          ▼
+  finding classes  "CWE-89 OWASP-A05:2025"
+          │ matched against the chosen list
+          ├─ no theme ──► kept; grouped by the OWASP Top 10 2025
+          ├─ matches ───► kept; theme_items " A05 " (filter and summary)
+          └─ no match ──► not stored in a theme scan
+  triage of a themed finding: system prompt + "This scan looks for: A05
+  Injection. While you decide, check: ..." (the item's checklist)
+  ```
+
+  Some risks, such as broken access control, are poorly found by pattern
+  rules; there the agent's checklist does most of the work, and it must be
+  measured. The scanner's rule set has no LLM tags yet: our own rules come in
+  B7b.
 
 ## 8. Evaluation results
 
@@ -332,6 +348,7 @@ were confident (90) and wrong; one is a wrong belief about `java.io.File`.
 | 2026-12-07 | B4 split in two: B4a GitHub now, B4b GitLab next. GitHub through one platform GitHub App (Contents: read, no webhooks), not OAuth tokens or client PATs: short-lived installation tokens, the client picks repositories on GitHub. Install proof: the user's own OAuth code must list the installation id, plus a one-time press of "Connect GitHub" by the same user in the same organisation within 10 minutes (GitHub does not return state when it asks for user authorization during install). No GitHub token stored; App key and secret only in the environment. The repository zip (50 MB) is downloaded by the control plane, its commit folder dropped so paths stay stable for B5, then queued like a zip scan, named "owner/repo@ref" (only browser file names are cut to their last part) |
 | 2026-12-07 | B4b GitLab: no app to install, so the client's admin gives a group or project access token. It must have `read_api` and only `read_api`/`read_repository`: a token that could write is refused (least privilege, checked with `/personal_access_tokens/self`, GitLab 15.5+). Stored encrypted with the organisation key, never sent back; reconnecting the same account replaces it. The address must be HTTPS and resolve to public addresses only, checked before every call, redirects never followed (SSRF); a company's own GitLab inside a private network is trusted only by the platform (`TRIAGEWARDEN_GITLAB_ALLOWED_PRIVATE_HOSTS`). The private-address rule is shared with LLM providers (`PrivateAddresses`), which now also refuses 0.0.0.0/8 and IPv4-mapped IPv6 private addresses |
 | 2026-12-04 | B2 scan workers: scan_job queue, encrypted zip input, worker API under /internal, a locked-down scan-worker container with Opengrep and Trivy, job state and Stop on the Findings page |
+| 2026-12-07 | B7 split in two: B7a theme lists, classes, filter, grouping and checklist now; B7b our own Opengrep rules for the OWASP LLM list next (the GitLab rule set has no LLM tags). Lists are JSON data in the control plane (a new edition = a new file), item names kept in official English, not translated. Classes come only from rule tags matching CWE or OWASP patterns plus three scanner kinds (library, secret, configuration), so a report cannot invent one. A theme scan keeps only matching findings at storage (smaller reports, fewer tokens) and records how many it kept. Every report is grouped by item (OWASP Top 10 2025 when no theme). The item checklist goes in the system prompt, written by us from our lists, only for theme scans, so the benchmark prompt does not change. B5 compares a theme scan only with the last scan of the same theme |
 | 2026-12-07 | The side bar stays fixed while the page scrolls (sticky, full screen height, scrolls on its own if the screen is short), so Settings and Sign out are always visible. On narrow screens it is still a top bar that scrolls away |
 | 2026-12-02 | B1 projects: project table, reports per project, Projects page and a project picker on Findings |
 | 2026-12-02 | D1c part 2: levels enforced in triage, "Accept the risk" for admins, "Unverified model" on verdicts. D1a to D1c done |

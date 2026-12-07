@@ -48,6 +48,13 @@ class ScanService implements Findings {
 
 	private FindingTracker tracker;
 
+	private ThemeCatalog themes;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void setThemes(ThemeCatalog themes) {
+		this.themes = themes;
+	}
+
 	@org.springframework.beans.factory.annotation.Autowired
 	void setTracker(FindingTracker tracker) {
 		this.tracker = tracker;
@@ -79,18 +86,22 @@ class ScanService implements Findings {
 	 * @param sourceZip the source code of the scanned project as a zip, or null
 	 */
 	ScanView importSarif(String fileName, InputStream content, InputStream sourceZip) {
-		return importSarif(null, fileName, content, sourceZip);
+		return importSarif(null, fileName, content, sourceZip, null);
 	}
 
 	/**
 	 * @param projectId the project of the report; null: the first project of
 	 * the organisation, made if there is none
+	 * @param theme what to keep (roadmap B7), as {@link ThemeCatalog#find}
+	 * reads it; null or empty: everything
 	 */
 	@Transactional
-	ScanView importSarif(UUID projectId, String fileName, InputStream content, InputStream sourceZip) {
+	ScanView importSarif(UUID projectId, String fileName, InputStream content, InputStream sourceZip, String theme) {
+		String chosen = themeKey(theme);
 		UUID project = projects.forImport(projectId);
 		SarifParser.ParsedScan parsed = parser.parse(content);
 		Scan scan = new Scan(UUID.randomUUID(), project, cleanName(fileName, true), parsed.tool(), Instant.now());
+		scan.lookFor(chosen);
 		int total = store(scan, List.of(parsed), sourceZip, false);
 		// In the same transaction: a refused import leaves no log behind.
 		activity.record(scan.getId(), null, Level.INFO, "import.parsed",
@@ -108,10 +119,20 @@ class ScanService implements Findings {
 	 * @param projectId the project; null: the first project of the organisation
 	 */
 	@Transactional
-	Scan createPending(UUID projectId, String fileName, String tools) {
+	Scan createPending(UUID projectId, String fileName, String tools, String theme) {
+		String chosen = themeKey(theme);
 		UUID project = projects.forImport(projectId);
 		Scan scan = new Scan(UUID.randomUUID(), project, cleanName(fileName, false), tools, Instant.now());
+		scan.lookFor(chosen);
 		return scans.save(scan);
+	}
+
+	/** The key of a known theme, null for everything; an unknown one is refused. */
+	String themeKey(String theme) {
+		if (theme == null || theme.isBlank()) {
+			return null;
+		}
+		return themes.find(theme).map(ThemeCatalog.Theme::key).orElseThrow(() -> FindingException.invalid("theme_unknown"));
 	}
 
 	/**
@@ -144,15 +165,31 @@ class ScanService implements Findings {
 	private int store(Scan scan, List<SarifParser.ParsedScan> reports, InputStream sourceZip, boolean lenient) {
 		List<Finding> rows = new ArrayList<>();
 		Set<String> paths = new HashSet<>();
+		// Roadmap B7: a scan with a theme keeps only the findings of that theme.
+		// Every finding is grouped by the items of the list it belongs to.
+		ThemeCatalog.Theme theme = themes.orDefault(scan.getTheme());
+		boolean filtered = scan.getTheme() != null;
+		int all = 0;
 		for (SarifParser.ParsedScan report : reports) {
-			for (SarifParser.ParsedFinding finding : report.findings()) {
-				scan.count(finding.severity());
-				rows.add(new Finding(UUID.randomUUID(), scan.getId(), finding));
-				if (finding.filePath() != null) {
-					paths.add(finding.filePath());
+			for (SarifParser.ParsedFinding parsed : report.findings()) {
+				all++;
+				List<String> items = theme.itemsOf(ThemeCatalog.classes(parsed.classes()))
+					.stream()
+					.map(ThemeCatalog.Item::id)
+					.toList();
+				if (filtered && items.isEmpty()) {
+					continue;
+				}
+				Finding finding = new Finding(UUID.randomUUID(), scan.getId(), parsed);
+				finding.setThemeItems(items);
+				scan.count(parsed.severity());
+				rows.add(finding);
+				if (parsed.filePath() != null) {
+					paths.add(parsed.filePath());
 				}
 			}
 		}
+
 		List<SourceFile> files = new ArrayList<>();
 		Map<String, String> read = Map.of();
 		if (sourceZip != null) {
@@ -181,6 +218,10 @@ class ScanService implements Findings {
 		sources.saveAll(files);
 		findings.flush();
 		tracker.announce(scan.getId(), earlier);
+		if (filtered) {
+			activity.record(scan.getId(), null, Level.INFO, "scan.theme",
+					Map.of("theme", theme.key(), "kept", rows.size(), "total", all));
+		}
 		return rows.size();
 	}
 
@@ -229,11 +270,22 @@ class ScanService implements Findings {
 
 	@Transactional(readOnly = true)
 	FindingPage findings(UUID scanId, int page, int size) {
+		return findings(scanId, page, size, null);
+	}
+
+	/** @param item only the findings of this item of the report's list (roadmap B7); null: all */
+	@Transactional(readOnly = true)
+	FindingPage findings(UUID scanId, int page, int size, String item) {
 		requireScan(scanId);
 		int safePage = Math.max(page, 0);
 		int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
-		Page<Finding> result = findings.findByScanIdOrderBySeverityRankAscFilePathAscStartLineAscIdAsc(scanId,
-				PageRequest.of(safePage, safeSize));
+		if (item != null && !item.isBlank() && !item.matches("[A-Za-z0-9-]{1,20}")) {
+			throw FindingException.invalid("item_unknown");
+		}
+		Page<Finding> result = item == null || item.isBlank()
+				? findings.findByScanIdOrderBySeverityRankAscFilePathAscStartLineAscIdAsc(scanId,
+						PageRequest.of(safePage, safeSize))
+				: findings.findByScanIdAndItem(scanId, "% " + item + " %", PageRequest.of(safePage, safeSize));
 		Set<String> withSource = new HashSet<>(sources.findPathsByScanId(scanId));
 		return new FindingPage(
 				result.getContent()
@@ -241,6 +293,32 @@ class ScanService implements Findings {
 					.map((finding) -> FindingView.of(finding, withSource.contains(finding.getFilePath())))
 					.toList(),
 				result.getTotalElements(), safePage, safeSize);
+	}
+
+	/** The items of the report's list, with how many findings each has (roadmap B7). */
+	@Transactional(readOnly = true)
+	ThemeSummary themeSummary(UUID scanId) {
+		Scan scan = scans.findById(scanId).orElseThrow(() -> new FindingException(HttpStatus.NOT_FOUND, "not_found"));
+		ThemeCatalog.Theme theme = themes.orDefault(scan.getTheme());
+		Map<String, Long> counts = new java.util.HashMap<>();
+		long ungrouped = 0;
+		for (String stored : findings.findThemeItemsByScanId(scanId)) {
+			if (stored == null || stored.isBlank()) {
+				ungrouped++;
+				continue;
+			}
+			for (String id : stored.strip().split(" ")) {
+				counts.merge(id, 1L, Long::sum);
+			}
+		}
+		List<ThemeSummary.ItemCount> items = theme.list()
+			.items()
+			.stream()
+			.filter((item) -> theme.item() == null || theme.item() == item)
+			.map((item) -> new ThemeSummary.ItemCount(item.id(), item.title(), counts.getOrDefault(item.id(), 0L)))
+			.toList();
+		return new ThemeSummary(scan.getTheme(), theme.list().id(), theme.list().title(), theme.list().edition(), items,
+				ungrouped);
 	}
 
 	@Override
@@ -251,9 +329,21 @@ class ScanService implements Findings {
 					: sources.findByScanIdAndPath(finding.getScanId(), finding.getFilePath())
 						.map(SourceFile::getContent)
 						.orElse(null);
+			// Roadmap B7: in a scan with a theme, the item the finding belongs to
+			// gives the agent a checklist. Without a theme the prompt stays as it
+			// was, so benchmark results remain comparable.
+			Optional<ThemeCatalog.Theme> chosen = scans.findById(finding.getScanId())
+				.map(Scan::getTheme)
+				.flatMap(themes::find);
+			ThemeCatalog.Theme theme = chosen.orElse(null);
+			Optional<ThemeCatalog.Item> item = chosen
+				.flatMap((found) -> found.itemsOf(ThemeCatalog.classes(finding.getClasses())).stream().findFirst());
 			return new FindingSnapshot(finding.getId(), finding.getScanId(), finding.getRuleId(), finding.getMessage(),
 					finding.getSeverity(), finding.getFilePath(), finding.getStartLine(), finding.getEndLine(),
-					finding.getSnippet(), source);
+					finding.getSnippet(), source,
+					item.map((found) -> theme.list().title() + " " + theme.list().edition() + ", " + found.id() + " "
+							+ found.title()).orElse(null),
+					item.map(ThemeCatalog.Item::checklist).orElse(List.of()));
 		});
 	}
 
@@ -280,9 +370,9 @@ class ScanService implements Findings {
 	}
 
 	@Override
-	public UUID scanCode(UUID projectId, String name, byte[] zip) {
+	public UUID scanCode(UUID projectId, String name, byte[] zip, String theme) {
 		try {
-			return scanJobs.enqueue(projectId, name, zip).id();
+			return scanJobs.enqueue(projectId, name, zip, theme).id();
 		}
 		catch (FindingException ex) {
 			throw new IllegalStateException(ex.code(), ex);

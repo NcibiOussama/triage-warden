@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 
 import { FileDrop } from '../ui/file-drop';
 import { ActivityLog } from './activity-log';
+import { ThemeList, ThemePicker, themeLabel } from './theme-picker';
 
 import { MessageKey, en } from '../i18n/en';
 import { gitError } from './git-connections';
@@ -48,6 +49,18 @@ interface Scan {
   /** Against the previous scan of the project (roadmap B5); null when there is none. */
   newCount?: number | null;
   goneCount?: number | null;
+  /** What the scan looked for (roadmap B7), such as "owasp-top10-2025/A05"; null: everything. */
+  theme?: string | null;
+}
+
+/** The items of a report's list with their counts (roadmap B7). */
+interface ThemeSummary {
+  theme: string | null;
+  listId: string;
+  listTitle: string;
+  edition: string;
+  items: { id: string; title: string; count: number }[];
+  ungrouped: number;
 }
 
 type JobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'TIMED_OUT' | 'CANCELLED';
@@ -84,6 +97,8 @@ interface Finding {
   startLine: number | null;
   /** Found in an earlier scan of the same project (roadmap B5). */
   seenBefore?: boolean;
+  /** The items of the report's list it belongs to (roadmap B7). */
+  themeItems?: string[];
 }
 
 type Verdict = 'TRUE_POSITIVE' | 'FALSE_POSITIVE' | 'NEEDS_REVIEW';
@@ -154,7 +169,7 @@ const SEVERITIES: readonly { severity: Severity; label: MessageKey; badge: strin
  */
 @Component({
   selector: 'app-findings-page',
-  imports: [RouterLink, FileDrop, ActivityLog],
+  imports: [RouterLink, FileDrop, ActivityLog, ThemePicker],
   templateUrl: './findings.html',
   styleUrl: './findings.css',
 })
@@ -194,6 +209,24 @@ export class FindingsPage {
     return page ? Math.max(1, Math.ceil(page.total / page.size)) : 1;
   });
 
+  /** The lists a scan can look for, and the one chosen for the next scan ('' = everything) (roadmap B7). */
+  protected readonly themeLists = signal<ThemeList[]>([]);
+  protected readonly theme = signal('');
+  /** The items of the shown report, and the one its findings are filtered by. */
+  protected readonly themeSummary = signal<ThemeSummary | null>(null);
+  protected readonly item = signal<string | null>(null);
+  protected readonly groups = computed(() => this.themeSummary()?.items.filter((entry) => entry.count > 0) ?? []);
+
+  protected themeName(key: string | null | undefined): string {
+    return themeLabel(this.themeLists(), key);
+  }
+
+  /** Shows only the findings of one item; the same item again shows them all. */
+  protected chooseItem(id: string | null): void {
+    this.item.set(this.item() === id ? null : id);
+    this.loadFindings(0);
+  }
+
   /** The projects of the organisation, and the chosen one ('' = all projects). */
   protected readonly projects = signal<{ id: string; name: string }[]>([]);
   protected readonly projectId = signal('');
@@ -213,6 +246,11 @@ export class FindingsPage {
     this.http.get<{ id: string; name: string }[]>('/api/projects').subscribe({
       next: (projects) => this.projects.set(projects),
       error: () => this.projects.set([]),
+    });
+    // Without the lists, a scan simply looks for everything.
+    this.http.get<ThemeList[]>('/api/themes').subscribe({
+      next: (lists) => this.themeLists.set(lists),
+      error: () => this.themeLists.set([]),
     });
     this.loadScans(null);
   }
@@ -534,6 +572,7 @@ export class FindingsPage {
         repository: repository.fullName,
         ref: this.repoRef().trim(),
         project: this.projectId() || null,
+        theme: this.theme() || null,
       })
       .subscribe({
         next: ({ id }) => {
@@ -589,6 +628,9 @@ export class FindingsPage {
     if (this.projectId()) {
       body.append('project', this.projectId());
     }
+    if (this.theme()) {
+      body.append('theme', this.theme());
+    }
     this.importing.set(true);
     this.error.set(null);
     this.http.post<Scan>(`${API}/code`, body).subscribe({
@@ -624,6 +666,9 @@ export class FindingsPage {
     if (this.projectId()) {
       body.append('project', this.projectId());
     }
+    if (this.theme()) {
+      body.append('theme', this.theme());
+    }
     const source = this.source();
     if (source) {
       if (source.size > MAX_SOURCE_BYTES) {
@@ -651,6 +696,7 @@ export class FindingsPage {
   protected select(id: string): void {
     this.confirmingDelete.set(false);
     this.selectedId.set(id);
+    this.item.set(null);
     this.loadFindings(0);
     this.loadVerdicts();
   }
@@ -683,6 +729,7 @@ export class FindingsPage {
         const wanted = scans.find((scan) => scan.id === selectId) ?? scans[0] ?? null;
         this.selectedId.set(wanted?.id ?? null);
         this.watchJob();
+        this.item.set(null);
         if (wanted) {
           this.loadFindings(0);
           this.loadVerdicts();
@@ -703,6 +750,12 @@ export class FindingsPage {
     if (!id) {
       return;
     }
+    this.themeSummary.set(null);
+    // Grouping is extra: the findings stay usable without it.
+    this.http.get<ThemeSummary>(`${API}/${id}/themes`).subscribe({
+      next: (summary) => this.themeSummary.set(summary),
+      error: () => this.themeSummary.set(null),
+    });
     this.http.get<Triage[]>(`${API}/${id}/triage`).subscribe({
       next: (results) =>
         this.verdicts.set(Object.fromEntries(results.map((result) => [result.findingId, result]))),
@@ -718,7 +771,9 @@ export class FindingsPage {
       return;
     }
     this.http
-      .get<FindingPage>(`${API}/${id}/findings`, { params: { page, size: PAGE_SIZE } })
+      .get<FindingPage>(`${API}/${id}/findings`, {
+        params: this.item() ? { page, size: PAGE_SIZE, item: this.item()! } : { page, size: PAGE_SIZE },
+      })
       .subscribe({
         next: (result) => {
           this.page.set(result);

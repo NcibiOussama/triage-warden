@@ -36,13 +36,19 @@ public final class Uploads {
 
 	/** Uploads a report to POST /api/scans. {@code source} may be null. */
 	public static HttpResponse<String> upload(TestSession session, String fileName, String sarif, byte[] source) {
+		return upload(session, "/api/scans", fileName, sarif, source);
+	}
+
+	/** Uploads a report to the given address, such as "/api/scans?theme=…". {@code source} may be null. */
+	public static HttpResponse<String> upload(TestSession session, String path, String fileName, String sarif,
+			byte[] source) {
 		ByteArrayOutputStream body = new ByteArrayOutputStream();
 		part(body, "file", fileName, sarif.getBytes(StandardCharsets.UTF_8));
 		if (source != null) {
 			part(body, "source", "source.zip", source);
 		}
 		body.writeBytes(("--" + BOUNDARY + "--\r\n").getBytes(StandardCharsets.UTF_8));
-		return session.send(session.request("/api/scans")
+		return session.send(session.request(path)
 			.header("Content-Type", "multipart/form-data; boundary=" + BOUNDARY)
 			.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())));
 	}

@@ -23,6 +23,29 @@ const SCAN = {
   sourceFiles: 0,
 };
 
+/** The lists a scan can look for (roadmap B7), shortened. */
+const THEMES = [
+  {
+    id: 'owasp-top10-2025',
+    title: 'OWASP Top 10',
+    edition: '2025',
+    source: '',
+    items: [
+      { id: 'A04', title: 'Cryptographic Failures' },
+      { id: 'A05', title: 'Injection' },
+    ],
+  },
+];
+
+const NO_GROUPS = {
+  theme: null,
+  listId: 'owasp-top10-2025',
+  listTitle: 'OWASP Top 10',
+  edition: '2025',
+  items: [],
+  ungrouped: 0,
+};
+
 const FINDINGS = {
   items: [
     {
@@ -84,9 +107,20 @@ describe('FindingsPage', () => {
     }
   }
 
+  /** The theme lists and the groups of the report load by themselves (roadmap B7). */
+  function answerThemes(summary: object = NO_GROUPS): void {
+    for (const request of http.match('/api/themes')) {
+      request.flush(THEMES);
+    }
+    for (const request of http.match((r) => r.url.startsWith(`${API}/`) && r.url.endsWith('/themes'))) {
+      request.flush(summary);
+    }
+  }
+
   afterEach(() => {
     answerActivity();
     answerBatch();
+    answerThemes();
     http.verify();
   });
 
@@ -94,6 +128,7 @@ describe('FindingsPage', () => {
     scans: object[] = [SCAN],
     findings: object = FINDINGS,
     verdicts: object[] = [],
+    summary: object = NO_GROUPS,
   ): Promise<void> {
     for (const request of http.match('/api/projects')) {
       request.flush([]);
@@ -107,6 +142,7 @@ describe('FindingsPage', () => {
         .expectOne((request) => request.method === 'GET' && request.url.endsWith('/triage'))
         .flush(verdicts);
     }
+    answerThemes(summary);
     await fixture.whenStable();
     answerActivity();
     await fixture.whenStable();
@@ -618,7 +654,7 @@ describe('FindingsPage', () => {
     element.querySelector<HTMLFormElement>('#add-panel-repo')!.dispatchEvent(new Event('submit'));
 
     const scan = http.expectOne({ method: 'POST', url: `${API}/git` });
-    expect(scan.request.body).toEqual({ connectionId: 'c1', repository: 'acme/web', ref: 'release/2.0', project: null });
+    expect(scan.request.body).toEqual({ connectionId: 'c1', repository: 'acme/web', ref: 'release/2.0', project: null, theme: null });
     scan.flush({ id: 'new-scan' });
     http.expectOne({ method: 'GET', url: API }).flush([{ ...SCAN, id: 'new-scan' }]);
     http.expectOne((request) => request.url.endsWith('/findings')).flush(FINDINGS);
@@ -696,5 +732,83 @@ describe('FindingsPage', () => {
     await fixture.whenStable();
 
     expect(element.textContent).toContain('No report yet');
+  });
+
+  it('sends the chosen list or item with the scan', async () => {
+    await loaded([]);
+    const picker = element.querySelector<HTMLSelectElement>('#scan-theme')!;
+    expect(picker.textContent).toContain('OWASP Top 10 2025: the whole list');
+    expect(picker.textContent).toContain('A05 Injection');
+
+    picker.value = 'owasp-top10-2025/A05';
+    picker.dispatchEvent(new Event('change'));
+    pick(new File(['PK'], 'code.zip'), '#code-zip');
+    button('Start the scan').click();
+    const sent = http.expectOne({ method: 'POST', url: `${API}/code` });
+    expect((sent.request.body as FormData).get('theme')).toBe('owasp-top10-2025/A05');
+    sent.flush({ ...SCAN, total: 0, theme: 'owasp-top10-2025/A05', job: { status: 'QUEUED', error: null } });
+    await loaded(
+      [{ ...SCAN, total: 0, theme: 'owasp-top10-2025/A05', job: { status: 'QUEUED', error: null } }],
+      { ...FINDINGS, items: [], total: 0 },
+    );
+
+    expect(element.querySelector('.looked-for')!.textContent).toContain('Looked for: OWASP Top 10 2025: A05 Injection.');
+  });
+
+  it('sends nothing about a theme when everything is wanted', async () => {
+    await loaded([]);
+    pick(new File(['PK'], 'code.zip'), '#code-zip');
+    button('Start the scan').click();
+    const sent = http.expectOne({ method: 'POST', url: `${API}/code` });
+    expect((sent.request.body as FormData).get('theme')).toBeNull();
+    sent.flush({ code: 'scanning_disabled' }, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+  });
+
+  it('groups the findings by item and shows only one item on demand', async () => {
+    const grouped = {
+      ...FINDINGS,
+      items: [
+        { ...FINDINGS.items[0], themeItems: ['A05'] },
+        { ...FINDINGS.items[1], themeItems: ['A04'] },
+      ],
+    };
+    await loaded([SCAN], grouped, [], {
+      ...NO_GROUPS,
+      items: [
+        { id: 'A04', title: 'Cryptographic Failures', count: 1 },
+        { id: 'A05', title: 'Injection', count: 1 },
+        { id: 'A01', title: 'Broken Access Control', count: 0 },
+      ],
+      ungrouped: 2,
+    });
+
+    const groups = element.querySelector('.theme-groups')!;
+    expect(groups.textContent).toContain('Grouped by OWASP Top 10 2025:');
+    expect(groups.textContent).toContain('A05 Injection');
+    // An item with no finding is not offered.
+    expect(groups.textContent).not.toContain('Broken Access Control');
+    expect(groups.textContent).toContain('2 in no item');
+    expect([...element.querySelectorAll('.theme-item')].map((badge) => badge.textContent!.trim())).toEqual([
+      'A05',
+      'A04',
+    ]);
+
+    const injection = [...element.querySelectorAll<HTMLButtonElement>('.theme-group')].find((b) =>
+      b.textContent!.includes('Injection'),
+    )!;
+    injection.click();
+    const filtered = http.expectOne((request) => request.url.endsWith('/findings'));
+    expect(filtered.request.params.get('item')).toBe('A05');
+    filtered.flush({ ...grouped, items: [grouped.items[0]], total: 1 });
+    await fixture.whenStable();
+    expect(injection.getAttribute('aria-pressed')).toBe('true');
+
+    // The same item again shows them all.
+    injection.click();
+    const all = http.expectOne((request) => request.url.endsWith('/findings'));
+    expect(all.request.params.has('item')).toBe(false);
+    all.flush(grouped);
+    await fixture.whenStable();
   });
 });

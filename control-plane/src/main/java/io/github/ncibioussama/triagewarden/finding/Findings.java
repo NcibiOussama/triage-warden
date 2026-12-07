@@ -28,10 +28,11 @@ public interface Findings {
 	 * @param projectId the project, or null for the first one
 	 * @param name the name of the report, such as "owner/repo@main"
 	 * @param zip the code as a zip
+	 * @param theme what to look for (roadmap B7), see {@link ThemeCatalog}; null: everything
 	 * @return the id of the new report
 	 * @throws IllegalStateException with the refusal code when the scan is refused
 	 */
-	UUID scanCode(UUID projectId, String name, byte[] zip);
+	UUID scanCode(UUID projectId, String name, byte[] zip, String theme);
 
 	/** Whether the report exists in the current organisation. */
 	boolean reportExists(UUID scanId);
@@ -62,8 +63,12 @@ public interface Findings {
 	 *
 	 * @param sourceContent the whole source file of the finding, or null when
 	 * the source code was not uploaded with the report
+	 * @param focus the item of the theme list it belongs to (roadmap B7), such
+	 * as "OWASP Top 10 2025, A05 Injection"; null when none. Our text, not the report's.
+	 * @param checklist what to check for that item; our text, not the report's
 	 */
 	record FindingSnapshot(UUID id, UUID scanId, String ruleId, String message, Severity severity, String filePath,
-			Integer startLine, Integer endLine, String snippet, String sourceContent) {
+			Integer startLine, Integer endLine, String snippet, String sourceContent, String focus,
+			List<String> checklist) {
 	}
 }

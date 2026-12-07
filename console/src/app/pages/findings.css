@@ -160,3 +160,19 @@ td code {
   gap: var(--tw-space-3);
   padding-bottom: 0;
 }
+
+/* Roadmap B7: the items of the report's list, as filter buttons. */
+.theme-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tw-space-2);
+}
+
+.theme-item {
+  margin-left: var(--tw-space-1);
+}
+
+.looked-for {
+  display: block;
+}
