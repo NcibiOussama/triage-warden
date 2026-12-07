@@ -129,7 +129,9 @@ readers work without extra code.
 ## Layout
 
 - A side bar on the left with the logo and the navigation; Settings sits at
-  the bottom. Under 768px wide it becomes a top bar.
+  the bottom. It stays fixed while the page scrolls, so Settings and Sign out
+  are always in view; if the screen is too short it scrolls on its own.
+  Under 768px wide it becomes a top bar that scrolls away with the page.
 - The amber line, 3px high, stays at the top of every screen.
 - Page content has a maximum width (about 64rem) and starts with the `h1` and
   one sentence that says what the page is for.
