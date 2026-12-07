@@ -48,7 +48,7 @@ class ScanController {
 		if (source.isEmpty()) {
 			throw FindingException.invalid("not_a_zip");
 		}
-		return jobs.enqueue(project, source.getOriginalFilename(), source.getBytes());
+		return jobs.enqueue(project, ScanService.cleanName(source.getOriginalFilename(), true), source.getBytes());
 	}
 
 	/** Stops a scan that is queued or running. */

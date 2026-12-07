@@ -58,6 +58,55 @@
       <p class="tw-alert tw-alert--danger wide" role="alert">{{ t(message) }}</p>
     }
   </form>
+  } @else if (addMode() === 'repo') {
+  <form
+    class="tw-card__body import"
+    id="add-panel-repo"
+    role="tabpanel"
+    aria-labelledby="add-tab-repo"
+    (submit)="scanRepository($event)"
+    novalidate
+  >
+    @if (repositories(); as list) {
+      @if (list.length === 0) {
+        <p class="tw-muted wide repo-none">
+          {{ t('findings.repo.none') }}
+          @if (isAdmin()) {
+            <a routerLink="/organisation">{{ t('findings.repo.connect') }}</a>
+          }
+        </p>
+      } @else {
+        <div class="tw-field">
+          <label for="repo-name">{{ t('findings.repo.repository') }}</label>
+          <select id="repo-name" class="tw-input" (change)="repoIndex.set(+$any($event.target).value)">
+            @for (repository of list; track repository.connectionId + repository.fullName; let index = $index) {
+              <option [value]="index" [selected]="index === repoIndex()">{{ repository.fullName }}</option>
+            }
+          </select>
+        </div>
+        <div class="tw-field">
+          <label for="repo-ref">{{ t('findings.repo.ref') }}</label>
+          <input
+            id="repo-ref"
+            class="tw-input"
+            maxlength="200"
+            [placeholder]="list[repoIndex()]?.defaultBranch ?? ''"
+            [value]="repoRef()"
+            (input)="repoRef.set($any($event.target).value)"
+          />
+          <span class="tw-field__help">{{ t('findings.repo.refHelp') }}</span>
+        </div>
+        <button type="submit" class="tw-btn tw-btn--primary" [disabled]="importing()">
+          {{ t(importing() ? 'findings.repo.sending' : 'findings.repo.button') }}
+        </button>
+      }
+    } @else {
+      <p class="tw-muted wide">{{ t('findings.loading') }}</p>
+    }
+    @if (error(); as message) {
+      <p class="tw-alert tw-alert--danger wide" role="alert">{{ t(message) }}</p>
+    }
+  </form>
   } @else {
   <form
     class="tw-card__body import"
