@@ -117,8 +117,13 @@ class SecurityConfig {
 			.hasRole(Role.ADMIN.name())
 			.requestMatchers("/api/organisation", "/api/organisation/**", "/api/settings/**")
 			.hasRole(Role.ADMIN.name())
-			// Reviewers: import and delete reports, run triage.
-			.requestMatchers(HttpMethod.POST, "/api/scans", "/api/scans/code", "/api/scans/*/cancel",
+			// Admins: connect and disconnect a Git host (roadmap B4).
+			.requestMatchers("/api/git/github/**")
+			.hasRole(Role.ADMIN.name())
+			.requestMatchers(HttpMethod.DELETE, "/api/git/connections/*")
+			.hasRole(Role.ADMIN.name())
+			// Reviewers: import and delete reports, run triage, scan a repository.
+			.requestMatchers(HttpMethod.POST, "/api/scans", "/api/scans/code", "/api/scans/git", "/api/scans/*/cancel",
 					"/api/findings/*/triage", "/api/findings/*/review", "/api/projects", "/api/scans/*/triage-all",
 					"/api/scans/*/triage-all/stop")
 			.hasRole(Role.REVIEWER.name())

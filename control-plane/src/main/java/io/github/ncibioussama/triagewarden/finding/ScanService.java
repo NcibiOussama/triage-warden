@@ -90,7 +90,7 @@ class ScanService implements Findings {
 	ScanView importSarif(UUID projectId, String fileName, InputStream content, InputStream sourceZip) {
 		UUID project = projects.forImport(projectId);
 		SarifParser.ParsedScan parsed = parser.parse(content);
-		Scan scan = new Scan(UUID.randomUUID(), project, cleanName(fileName), parsed.tool(), Instant.now());
+		Scan scan = new Scan(UUID.randomUUID(), project, cleanName(fileName, true), parsed.tool(), Instant.now());
 		int total = store(scan, List.of(parsed), sourceZip, false);
 		// In the same transaction: a refused import leaves no log behind.
 		activity.record(scan.getId(), null, Level.INFO, "import.parsed",
@@ -110,7 +110,7 @@ class ScanService implements Findings {
 	@Transactional
 	Scan createPending(UUID projectId, String fileName, String tools) {
 		UUID project = projects.forImport(projectId);
-		Scan scan = new Scan(UUID.randomUUID(), project, cleanName(fileName), tools, Instant.now());
+		Scan scan = new Scan(UUID.randomUUID(), project, cleanName(fileName, false), tools, Instant.now());
 		return scans.save(scan);
 	}
 
@@ -272,6 +272,23 @@ class ScanService implements Findings {
 			.toList();
 	}
 
+	private ScanJobService scanJobs;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void setScanJobs(@org.springframework.context.annotation.Lazy ScanJobService scanJobs) {
+		this.scanJobs = scanJobs;
+	}
+
+	@Override
+	public UUID scanCode(UUID projectId, String name, byte[] zip) {
+		try {
+			return scanJobs.enqueue(projectId, name, zip).id();
+		}
+		catch (FindingException ex) {
+			throw new IllegalStateException(ex.code(), ex);
+		}
+	}
+
 	@Override
 	@Transactional(readOnly = true)
 	public boolean reportExists(UUID scanId) {
@@ -309,12 +326,17 @@ class ScanService implements Findings {
 	}
 
 	/**
-	 * The file name comes from the browser. It is only shown, never used as a
-	 * path, but a name like "../../x" would still look wrong: keep the last part.
+	 * A report name is only shown, never used as a path. A file name from the
+	 * browser like "../../x" would still look wrong: keep its last part. A name
+	 * the server built (a repository like "acme/api@release/2.0") stays whole.
 	 */
-	private static String cleanName(String fileName) {
-		String name = fileName == null ? "" : fileName.replace('\\', '/');
-		name = name.substring(name.lastIndexOf('/') + 1).replaceAll("\\p{Cntrl}", "").strip();
+	static String cleanName(String fileName, boolean fromBrowser) {
+		String name = fileName == null ? "" : fileName;
+		if (fromBrowser) {
+			name = name.replace('\\', '/');
+			name = name.substring(name.lastIndexOf('/') + 1);
+		}
+		name = name.replaceAll("\\p{Cntrl}", "").strip();
 		if (name.isEmpty()) {
 			return "scan";
 		}

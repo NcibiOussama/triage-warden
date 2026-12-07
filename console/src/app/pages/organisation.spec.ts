@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { Role } from '../auth';
 import { signInAs } from '../auth.testing';
@@ -21,7 +22,7 @@ describe('OrganisationPage', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [OrganisationPage],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     TestBed.inject(I18n).lang.set('en');
     signInAs(role);
@@ -44,6 +45,9 @@ describe('OrganisationPage', () => {
     }
     for (const request of http.match('/api/usage')) {
       request.flush({ limit: 2000000, used: 0, remaining: 2000000, days: [] });
+    }
+    for (const request of http.match('/api/git/connections')) {
+      request.flush({ githubEnabled: false, connections: [] });
     }
     await fixture.whenStable();
   }

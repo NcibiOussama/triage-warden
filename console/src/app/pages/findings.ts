@@ -14,10 +14,22 @@ import { FileDrop } from '../ui/file-drop';
 import { ActivityLog } from './activity-log';
 
 import { MessageKey, en } from '../i18n/en';
+import { gitError } from './git-connections';
 import { AuthService } from '../auth';
 import { I18n } from '../i18n/i18n';
 
 type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+
+type AddMode = 'scan' | 'repo' | 'import';
+
+/** A repository of a connected Git account (roadmap B4). */
+interface Repository {
+  connectionId: string;
+  accountLogin: string;
+  fullName: string;
+  defaultBranch: string;
+  isPrivate: boolean;
+}
 
 interface Scan {
   id: string;
@@ -151,6 +163,7 @@ export class FindingsPage {
   /** Viewers read; reviewers and up import, triage and delete. */
   private readonly auth = inject(AuthService);
   protected readonly canReview = computed(() => this.auth.can('REVIEWER'));
+  protected readonly isAdmin = computed(() => this.auth.can('ADMIN'));
   private readonly i18n = inject(I18n);
 
   protected readonly t = this.i18n.t;
@@ -463,17 +476,75 @@ export class FindingsPage {
     }
   }
 
-  /** How findings are added: the platform scans a zip (B3), or a scanner report is imported. */
-  protected readonly addTabs: readonly { id: 'scan' | 'import'; label: MessageKey }[] = [
+  /**
+   * How findings are added: the platform scans a zip (B3) or a connected
+   * repository (B4), or a scanner report is imported.
+   */
+  protected readonly addTabs: readonly { id: AddMode; label: MessageKey }[] = [
     { id: 'scan', label: 'findings.tab.scan' },
+    { id: 'repo', label: 'findings.tab.repo' },
     { id: 'import', label: 'findings.tab.import' },
   ];
-  protected readonly addMode = signal<'scan' | 'import'>('scan');
+  protected readonly addMode = signal<AddMode>('scan');
   protected readonly codeZip = signal<File | null>(null);
 
-  protected chooseMode(mode: 'scan' | 'import'): void {
+  /** The repositories of the connected Git accounts; null until the tab is opened. */
+  protected readonly repositories = signal<Repository[] | null>(null);
+  protected readonly repoIndex = signal(-1);
+  protected readonly repoRef = signal('');
+
+  protected chooseMode(mode: AddMode): void {
     this.addMode.set(mode);
     this.error.set(null);
+    if (mode === 'repo' && this.repositories() === null) {
+      this.loadRepositories();
+    }
+  }
+
+  private loadRepositories(): void {
+    this.http.get<Repository[]>('/api/git/repositories').subscribe({
+      next: (list) => {
+        this.repositories.set(list);
+        this.repoIndex.set(list.length > 0 ? 0 : -1);
+      },
+      error: (failure: HttpErrorResponse) => {
+        this.repositories.set([]);
+        this.error.set(gitError(failure));
+      },
+    });
+  }
+
+  /** Downloads the chosen repository on the server and queues its scan (roadmap B4). */
+  protected scanRepository(event: Event): void {
+    event.preventDefault();
+    if (this.importing()) {
+      return;
+    }
+    const repository = this.repositories()?.[this.repoIndex()];
+    if (!repository) {
+      this.error.set('git.error.repository_invalid');
+      return;
+    }
+    this.importing.set(true);
+    this.error.set(null);
+    this.http
+      .post<{ id: string }>(`${API}/git`, {
+        connectionId: repository.connectionId,
+        repository: repository.fullName,
+        ref: this.repoRef().trim(),
+        project: this.projectId() || null,
+      })
+      .subscribe({
+        next: ({ id }) => {
+          this.importing.set(false);
+          this.repoRef.set('');
+          this.loadScans(id);
+        },
+        error: (failure: HttpErrorResponse) => {
+          this.importing.set(false);
+          this.error.set(gitError(failure));
+        },
+      });
   }
 
   /** Arrow keys, Home and End move between the two tabs (WAI-ARIA tabs pattern). */
@@ -483,11 +554,13 @@ export class FindingsPage {
       return;
     }
     event.preventDefault();
+    const ids = this.addTabs.map((tab) => tab.id);
+    const at = ids.indexOf(this.addMode());
     const next =
-      event.key === 'Home' ? 'scan'
-      : event.key === 'End' ? 'import'
-      : this.addMode() === 'scan' ? 'import'
-      : 'scan';
+      event.key === 'Home' ? ids[0]
+      : event.key === 'End' ? ids[ids.length - 1]
+      : event.key === 'ArrowRight' ? ids[(at + 1) % ids.length]
+      : ids[(at - 1 + ids.length) % ids.length];
     this.chooseMode(next);
     afterNextRender(() => document.getElementById(`add-tab-${next}`)?.focus(), {
       injector: this.injector,

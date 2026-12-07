@@ -6,6 +6,7 @@ import { AuthService, ROLES, Role } from '../auth';
 import { MessageKey } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
 import { AuditLogCard } from './audit-log';
+import { GitConnectionsCard } from './git-connections';
 import { UsageCard } from './usage-card';
 import { organisationError } from './organisation-errors';
 
@@ -36,7 +37,7 @@ interface CreatedInvitation extends Invitation {
  */
 @Component({
   selector: 'app-organisation-page',
-  imports: [DatePipe, AuditLogCard, UsageCard],
+  imports: [DatePipe, AuditLogCard, UsageCard, GitConnectionsCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organisation.html',
   styleUrl: './organisation.css',

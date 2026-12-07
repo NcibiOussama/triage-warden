@@ -21,6 +21,18 @@ public interface Findings {
 	/** All findings of a report of the current organisation. */
 	List<FindingSnapshot> ofReport(UUID scanId);
 
+	/**
+	 * Queues a scan of source code, as "Scan my code" does (roadmap B2), for
+	 * code fetched from a Git host (B4).
+	 *
+	 * @param projectId the project, or null for the first one
+	 * @param name the name of the report, such as "owner/repo@main"
+	 * @param zip the code as a zip
+	 * @return the id of the new report
+	 * @throws IllegalStateException with the refusal code when the scan is refused
+	 */
+	UUID scanCode(UUID projectId, String name, byte[] zip);
+
 	/** Whether the report exists in the current organisation. */
 	boolean reportExists(UUID scanId);
 

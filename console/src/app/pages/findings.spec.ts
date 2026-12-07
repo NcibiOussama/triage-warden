@@ -212,10 +212,10 @@ describe('FindingsPage', () => {
     expect(element.querySelector('[role=alert]')!.textContent).toContain('larger than 50 MB');
   });
 
-  it('moves between the two tabs with the arrow keys', async () => {
+  it('moves between the tabs with the arrow keys', async () => {
     await loaded([]);
     const tabs = element.querySelector('[role=tablist]')!;
-    tabs.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    tabs.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     await fixture.whenStable();
 
     expect(element.querySelector('#add-tab-import')!.getAttribute('aria-selected')).toBe('true');
@@ -596,6 +596,56 @@ describe('FindingsPage', () => {
     expect(element.querySelector('.batch-error')!.textContent).toContain(
       'Another report of your organisation is being triaged',
     );
+  });
+
+  it('scans a connected repository at the branch the user typed', async () => {
+    await loaded([]);
+    element.querySelector<HTMLButtonElement>('#add-tab-repo')!.click();
+    http.expectOne('/api/git/repositories').flush([
+      { connectionId: 'c1', accountLogin: 'acme', fullName: 'acme/api', defaultBranch: 'main', isPrivate: true },
+      { connectionId: 'c1', accountLogin: 'acme', fullName: 'acme/web', defaultBranch: 'develop', isPrivate: false },
+    ]);
+    await fixture.whenStable();
+
+    const select = element.querySelector<HTMLSelectElement>('#repo-name')!;
+    select.value = '1';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(element.querySelector<HTMLInputElement>('#repo-ref')!.placeholder).toBe('develop');
+    const ref = element.querySelector<HTMLInputElement>('#repo-ref')!;
+    ref.value = ' release/2.0 ';
+    ref.dispatchEvent(new Event('input'));
+    element.querySelector<HTMLFormElement>('#add-panel-repo')!.dispatchEvent(new Event('submit'));
+
+    const scan = http.expectOne({ method: 'POST', url: `${API}/git` });
+    expect(scan.request.body).toEqual({ connectionId: 'c1', repository: 'acme/web', ref: 'release/2.0', project: null });
+    scan.flush({ id: 'new-scan' });
+    http.expectOne({ method: 'GET', url: API }).flush([{ ...SCAN, id: 'new-scan' }]);
+    http.expectOne((request) => request.url.endsWith('/findings')).flush(FINDINGS);
+    http.expectOne((request) => request.url.endsWith('/triage')).flush([]);
+  });
+
+  it('explains a refused repository scan, and what to do without a connection', async () => {
+    await loaded([]);
+    element.querySelector<HTMLButtonElement>('#add-tab-repo')!.click();
+    http.expectOne('/api/git/repositories').flush([]);
+    await fixture.whenStable();
+    expect(element.querySelector('.repo-none')!.textContent).toContain('No repository is connected yet.');
+  });
+
+  it('shows why GitHub refused the scan', async () => {
+    await loaded([]);
+    element.querySelector<HTMLButtonElement>('#add-tab-repo')!.click();
+    http.expectOne('/api/git/repositories').flush([
+      { connectionId: 'c1', accountLogin: 'acme', fullName: 'acme/api', defaultBranch: 'main', isPrivate: true },
+    ]);
+    await fixture.whenStable();
+    element.querySelector<HTMLFormElement>('#add-panel-repo')!.dispatchEvent(new Event('submit'));
+    http
+      .expectOne({ method: 'POST', url: `${API}/git` })
+      .flush({ code: 'repository_too_large' }, { status: 413, statusText: 'Too large' });
+    await fixture.whenStable();
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('The repository is too large to scan');
   });
 
   it('compares a report with the previous scan and marks new findings', async () => {

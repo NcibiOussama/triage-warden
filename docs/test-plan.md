@@ -76,6 +76,7 @@ The main Spring test classes, by feature:
 | Scan workers (B2, B3) | `ScanJobApiTests` (plus pytest in `scan-worker/tests`) |
 | Same finding over time (B5) | `FindingHistoryTests` |
 | Triage a whole report (B6) | `BatchTriageApiTests` |
+| GitHub connection (B4a) | `GitHubConnectionTests` (a fake GitHub that checks the App's signed token), `GitHubAppTests` |
 
 Evaluation (not in the pipeline): `evals/run_eval.py` on the OWASP
 Benchmark sample. Last result: 87% correct with source context. Run it again
@@ -194,6 +195,22 @@ Role table to check (✓ allowed, ✗ refused):
 | 4d.6 | Scan the same code again (B5), then "Triage all". | Only the new findings are triaged; the known ones keep their verdicts. |
 | 4d.7 | Restart the control plane while a report triage runs. | The report shows "Interrupted by a restart of the service"; "Triage all" works again. |
 | 4d.8 | As a Viewer. | The progress is shown, but no "Triage all" or Stop button. |
+
+### 2.4e Scan a GitHub repository (B4a)
+
+Needs a GitHub App: follow [github-app.md](github-app.md).
+
+| # | Step | Expected |
+|---|---|---|
+| 4e.1 | Without the five GitHub values in `.env`, open Organisation as an admin. | **Code sources**: "GitHub is not set up on this platform yet"; no Connect button. |
+| 4e.2 | With the values, press **Connect GitHub**, install the App on a test account and pick one repository. | Back on Organisation: "GitHub is connected"; the account is listed with who connected it. |
+| 4e.3 | Findings → **Scan a repository**: pick it, leave the branch empty, press **Scan the repository**. | A report "owner/repo@main" appears: Queued, Scanning, Scanned. File paths have no "owner-repo-commit/" folder. |
+| 4e.4 | Scan the same repository again after a commit. | B5 compares it with the first scan: known findings keep their verdicts. |
+| 4e.5 | Type a branch that does not exist, or `../x`. | "This branch, tag or commit does not exist" / "This branch name is not valid". |
+| 4e.6 | Open the callback address again from the browser history. | "The connection expired or was not started here". |
+| 4e.7 | On GitHub, remove the repository from the App's access, then scan it. | "This repository cannot be read…" |
+| 4e.8 | As a Reviewer: Organisation page; Findings page. | No Code sources card; the Scan a repository tab works. |
+| 4e.9 | **Disconnect** (admin). | The account disappears; the hint says to also uninstall the App on GitHub. |
 
 ### 2.5 Triage and activity log (steps 5, 7, 8)
 
