@@ -1,0 +1,47 @@
+# Triage Warden rule (MIT). Roadmap B7b: OWASP Top 10 for LLM Applications.
+rules:
+  - id: llm05-model-output-executed
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      The answer of a language model is run as code, a command, SQL or HTML.
+      The model can be steered by its input (prompt injection), so its answer
+      must be treated like user input: validate it, or use it only as data
+      (bound SQL parameters, textContent instead of innerHTML, a fixed list of
+      allowed actions).
+    metadata:
+      shortDescription: "LLM output used without checks"
+      cwe: "CWE-1426"
+      category: "security"
+      owasp:
+        - "LLM05:2025-Improper Output Handling"
+      security-severity: "High"
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $C.chat.completions.create(...)
+          - pattern: $C.completions.create(...)
+          - pattern: $C.responses.create(...)
+          - pattern: $C.messages.create(...)
+          - pattern: $M.generateContent(...)
+          - pattern: generateText(...)
+          - pattern: $LLM.invoke(...)
+    pattern-sinks:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: new Function(...)
+          - pattern: document.write(...)
+          - pattern: $EL.innerHTML = $X
+          - pattern: $EL.outerHTML = $X
+          - pattern: $EL.insertAdjacentHTML($POS, $X)
+          - pattern: '{__html: $X}'
+          - pattern: child_process.exec(...)
+          - pattern: child_process.execSync(...)
+          - pattern: exec(...)
+          - pattern: execSync(...)
+          - patterns:
+              - pattern-either:
+                  - pattern: $DB.query($Q, ...)
+                  - pattern: $DB.raw($Q, ...)
+                  - pattern: $DB.$queryRawUnsafe($Q, ...)
+              - focus-metavariable: $Q

@@ -79,6 +79,7 @@ The main Spring test classes, by feature:
 | GitHub connection (B4a) | `GitHubConnectionTests` (a fake GitHub that checks the App's signed token), `GitHubAppTests` |
 | GitLab connection (B4b) | `GitLabConnectionTests` (a fake GitLab: token scopes, private addresses, encrypted storage, revoked token) |
 | Theme scans (B7a) | `ThemeCatalogTests` (lists, items, classes from each scanner's tags), `ThemeScanApiTests` (filter, grouping, unknown theme, same-theme comparison); agent prompt in `agent-runtime/tests/test_prompt.py` |
+| Our LLM rules (B7b) | `opengrep test` on `scan-worker/rules/` in the image build (each rule: lines that must and must not be found), `scan-worker/tests/test_rules.py` (test file and tags present), `ThemeCatalogTests` (an LLM tag goes under its item) |
 
 Evaluation (not in the pipeline): `evals/run_eval.py` on the OWASP
 Benchmark sample. Last result: 87% correct with source context. Run it again
@@ -237,6 +238,7 @@ Needs a GitLab account and a token: follow [gitlab.md](gitlab.md).
 | 4g.4 | Triage one finding of that report; open the agent-runtime log at debug level if needed. | The verdict comes back as usual; the agent was told what the scan looks for. |
 | 4g.5 | Scan again with "A05 Injection". | The report is compared with the previous A05 scan only: 0 new, 0 gone. |
 | 4g.6 | Scan a repository and import a report, each with a theme. | Same filter and grouping as 4g.3. |
+| 4g.7 | Scan my code: zip `scan-worker/rules/` and scan it with "OWASP Top 10 for LLM Applications 2025". | Findings under LLM01, LLM03, LLM05, LLM06, LLM07 and LLM10, with rule ids starting `triagewarden.`. |
 
 ### 2.5 Triage and activity log (steps 5, 7, 8)
 

@@ -1,0 +1,40 @@
+# Triage Warden rule (MIT). Roadmap B7b: OWASP Top 10 for LLM Applications.
+rules:
+  - id: llm01-user-input-in-system-prompt
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Text from the request reaches the system prompt (the model's
+      instructions). A user can then write instructions the model obeys:
+      prompt injection. Keep user text in a "user" message only, and keep the
+      system prompt fixed.
+    metadata:
+      shortDescription: "User input in the system prompt of an LLM"
+      cwe: "CWE-1427"
+      category: "security"
+      owasp:
+        - "LLM01:2025-Prompt Injection"
+      security-severity: "High"
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: flask.request.$ATTR
+          - pattern: request.args
+          - pattern: request.form
+          - pattern: request.values
+          - pattern: request.json
+          - pattern: request.data
+          - pattern: request.get_json(...)
+          - pattern: $REQ.GET
+          - pattern: $REQ.POST
+          - pattern: $REQ.body
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: '{..., "role": "system", ..., "content": $X, ...}'
+              - pattern: '{..., "content": $X, ..., "role": "system", ...}'
+              - pattern: $C.messages.create(..., system=$X, ...)
+              - pattern: $C.responses.create(..., instructions=$X, ...)
+              - pattern: SystemMessage(content=$X, ...)
+              - pattern: SystemMessage($X, ...)
+          - focus-metavariable: $X

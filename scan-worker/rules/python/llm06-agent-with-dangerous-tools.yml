@@ -1,0 +1,26 @@
+# Triage Warden rule (MIT). Roadmap B7b: OWASP Top 10 for LLM Applications.
+rules:
+  - id: llm06-agent-with-dangerous-tools
+    languages: [python]
+    severity: WARNING
+    message: >-
+      An AI agent is given a tool that runs any code or command, or reaches
+      any address. If the model is steered by its input (prompt injection), it
+      can use that power. Give the agent only narrow tools, run code in a
+      sandbox, and ask a person before actions that change things.
+    metadata:
+      shortDescription: "LLM agent with excessive agency"
+      cwe: "CWE-250"
+      category: "security"
+      owasp:
+        - "LLM06:2025-Excessive Agency"
+      security-severity: "Medium"
+    pattern-either:
+      - pattern: $F(..., allow_dangerous_code=True, ...)
+      - pattern: $F(..., allow_dangerous_requests=True, ...)
+      - pattern: $F(..., allow_dangerous_tools=True, ...)
+      - pattern: PythonREPLTool(...)
+      - pattern: PythonAstREPLTool(...)
+      - pattern: ShellTool(...)
+      - pattern: load_tools([..., "terminal", ...], ...)
+      - pattern: load_tools([..., "python_repl", ...], ...)

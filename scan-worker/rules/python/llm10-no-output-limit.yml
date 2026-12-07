@@ -1,0 +1,26 @@
+# Triage Warden rule (MIT). Roadmap B7b: OWASP Top 10 for LLM Applications.
+rules:
+  - id: llm10-no-output-limit
+    languages: [python]
+    severity: INFO
+    message: >-
+      This model call sets no limit on the length of the answer. Each request
+      can then cost as much as the model allows. Set max_tokens (or
+      max_completion_tokens / max_output_tokens), and limit requests per user.
+    metadata:
+      shortDescription: "LLM call without an output limit"
+      cwe: "CWE-770"
+      category: "security"
+      owasp:
+        - "LLM10:2025-Unbounded Consumption"
+      security-severity: "Low"
+    pattern-either:
+      - patterns:
+          - pattern: $C.chat.completions.create(...)
+          - pattern-not: $C.chat.completions.create(..., max_tokens=$N, ...)
+          - pattern-not: $C.chat.completions.create(..., max_completion_tokens=$N, ...)
+          - pattern-not: $C.chat.completions.create(..., **$KW)
+      - patterns:
+          - pattern: $C.responses.create(...)
+          - pattern-not: $C.responses.create(..., max_output_tokens=$N, ...)
+          - pattern-not: $C.responses.create(..., **$KW)

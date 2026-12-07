@@ -1,0 +1,38 @@
+# Triage Warden rule (MIT). Roadmap B7b: OWASP Top 10 for LLM Applications.
+rules:
+  - id: llm03-remote-model-code
+    languages: [python]
+    severity: WARNING
+    message: >-
+      trust_remote_code=True runs Python code that comes with the model
+      files. Anyone who can change that model repository can run code on this
+      server. Use a model that needs no custom code, or pin a reviewed
+      revision (revision="<commit>").
+    metadata:
+      shortDescription: "Model loaded with its own remote code"
+      cwe: "CWE-494"
+      category: "security"
+      owasp:
+        - "LLM03:2025-Supply Chain"
+      security-severity: "High"
+    patterns:
+      - pattern: $F(..., trust_remote_code=True, ...)
+      - pattern-not: $F(..., revision=$REV, ..., trust_remote_code=True, ...)
+      - pattern-not: $F(..., trust_remote_code=True, ..., revision=$REV, ...)
+  - id: llm03-unsafe-model-file
+    languages: [python]
+    severity: WARNING
+    message: >-
+      This loads a model file with pickle, which can run any code hidden in
+      the file. Load only weights (torch.load(..., weights_only=True)) or use
+      the safetensors format.
+    metadata:
+      shortDescription: "Model file loaded with pickle"
+      cwe: "CWE-502"
+      category: "security"
+      owasp:
+        - "LLM03:2025-Supply Chain"
+      security-severity: "High"
+    patterns:
+      - pattern: torch.load(...)
+      - pattern-not: torch.load(..., weights_only=True, ...)
