@@ -47,7 +47,7 @@ class IsolationTests {
 
 	/** Tables of the platform itself, not of a client: no organisation column. */
 	private static final List<String> PLATFORM_TABLES = List.of("organisation", "membership", "invitation",
-			"flyway_schema_history", "benchmark_case", "benchmark_run", "benchmark_result");
+			"flyway_schema_history", "benchmark_case", "benchmark_run", "benchmark_result", "scan_job");
 
 	@Value("${local.server.port}")
 	private int port;

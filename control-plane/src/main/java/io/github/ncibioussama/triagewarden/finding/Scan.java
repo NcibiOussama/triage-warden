@@ -40,6 +40,10 @@ class Scan {
 	@Column(name = "source_files")
 	private int sourceFiles;
 
+	/** How many files the findings point to; not stored. */
+	@jakarta.persistence.Transient
+	private int wanted;
+
 	protected Scan() {
 	}
 
@@ -66,6 +70,14 @@ class Scan {
 
 	void setSourceFiles(int sourceFiles) {
 		this.sourceFiles = sourceFiles;
+	}
+
+	void setWanted(int wanted) {
+		this.wanted = wanted;
+	}
+
+	int getWanted() {
+		return wanted;
 	}
 
 	int getSourceFiles() {

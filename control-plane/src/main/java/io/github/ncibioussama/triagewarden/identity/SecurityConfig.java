@@ -58,8 +58,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * every change. A page on another site cannot read it.
  * - Sign-out is a POST with the CSRF header; the answer gives the Keycloak
  * address that ends the Keycloak session too.
- * - /internal is for the agent runtime only: nginx does not forward it, and
- * the LLM gateway checks its own session token there.
+ * - /internal is for the agent runtime and the scan worker only: nginx does
+ * not forward it, and each address checks its own token there.
  */
 @Configuration
 @EnableWebSecurity
@@ -118,8 +118,8 @@ class SecurityConfig {
 			.requestMatchers("/api/organisation", "/api/organisation/**", "/api/settings/**")
 			.hasRole(Role.ADMIN.name())
 			// Reviewers: import and delete reports, run triage.
-			.requestMatchers(HttpMethod.POST, "/api/scans", "/api/findings/*/triage", "/api/findings/*/review",
-					"/api/projects")
+			.requestMatchers(HttpMethod.POST, "/api/scans", "/api/scans/code", "/api/scans/*/cancel",
+					"/api/findings/*/triage", "/api/findings/*/review", "/api/projects")
 			.hasRole(Role.REVIEWER.name())
 			.requestMatchers(HttpMethod.DELETE, "/api/scans/*")
 			.hasRole(Role.REVIEWER.name())

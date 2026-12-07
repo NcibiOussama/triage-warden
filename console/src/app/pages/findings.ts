@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { FileDrop } from '../ui/file-drop';
@@ -22,7 +22,19 @@ interface Scan {
   low: number;
   total: number;
   sourceFiles: number;
+  /** Set when the platform ran the scanners on the code (roadmap B2). */
+  job: ScanJob | null;
 }
+
+type JobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'TIMED_OUT' | 'CANCELLED';
+
+interface ScanJob {
+  status: JobStatus;
+  error: string | null;
+}
+
+/** How often the page asks for news while a scan is queued or running. */
+const JOB_POLL_MS = 4000;
 
 interface Finding {
   id: string;
@@ -147,6 +159,11 @@ export class FindingsPage {
   }
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      if (this.pollTimer) {
+        clearTimeout(this.pollTimer);
+      }
+    });
     this.http.get<{ id: string; name: string }[]>('/api/projects').subscribe({
       next: (projects) => this.projects.set(projects),
       error: () => this.projects.set([]),
@@ -254,8 +271,57 @@ export class FindingsPage {
 
   /** True while a job of the shown report runs: the activity log is then live. */
   protected readonly busy = computed(
-    () => this.importing() || Object.keys(this.triaging()).length > 0,
+    () =>
+      this.importing() || Object.keys(this.triaging()).length > 0 || this.jobActive(this.selected()),
   );
+
+  protected jobActive(scan: Scan | null): boolean {
+    return scan?.job?.status === 'QUEUED' || scan?.job?.status === 'RUNNING';
+  }
+
+  /** The text for the state of a scan job; codes from the network are used only if ours. */
+  protected jobStatus(job: ScanJob): MessageKey {
+    const key = `scan.status.${job.status}`;
+    return key in en ? (key as MessageKey) : 'scan.status.FAILED';
+  }
+
+  protected jobError(job: ScanJob): MessageKey {
+    const key = `scan.error.${job.error}`;
+    return key in en ? (key as MessageKey) : 'scan.error.generic';
+  }
+
+  /** Stops the scan of the shown report. */
+  protected stopScan(): void {
+    const id = this.selectedId();
+    if (!id) {
+      return;
+    }
+    this.error.set(null);
+    this.http.post(`${API}/${id}/cancel`, {}).subscribe({
+      next: () => this.loadScans(id),
+      error: (failure: HttpErrorResponse) => {
+        this.error.set(errorKey(failure, 'findings.error.'));
+        this.loadScans(id);
+      },
+    });
+  }
+
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** While the shown report is being scanned, asks again in a few seconds. */
+  private watchJob(): void {
+    if (this.pollTimer) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = null;
+    }
+    if (this.jobActive(this.selected())) {
+      const id = this.selectedId();
+      this.pollTimer = setTimeout(() => {
+        this.pollTimer = null;
+        this.loadScans(id);
+      }, JOB_POLL_MS);
+    }
+  }
 
   protected importFile(event: Event): void {
     event.preventDefault();
@@ -335,6 +401,7 @@ export class FindingsPage {
         this.scans.set(scans);
         const wanted = scans.find((scan) => scan.id === selectId) ?? scans[0] ?? null;
         this.selectedId.set(wanted?.id ?? null);
+        this.watchJob();
         if (wanted) {
           this.loadFindings(0);
           this.loadVerdicts();

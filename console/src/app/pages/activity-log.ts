@@ -277,7 +277,9 @@ export class ActivityLog {
       values['what'] = this.t(kind, { lines: values['lines'] ?? 0 });
     }
     if ('reason' in values) {
-      values['reason'] = this.t(this.known(`triage.error.${values['reason']}`, 'triage.error.generic'));
+      values['reason'] = event.code.startsWith('scan.')
+        ? this.t(this.known(`scan.error.${values['reason']}`, 'scan.error.generic'))
+        : this.t(this.known(`triage.error.${values['reason']}`, 'triage.error.generic'));
     }
     return this.t(key as MessageKey, values);
   }

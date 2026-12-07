@@ -67,6 +67,21 @@
                 </option>
               }
             </select>
+            @if (scan.job; as job) {
+              <span class="job" [attr.data-status]="job.status">
+                <span class="tw-badge" [class.tw-badge--critical]="job.status === 'FAILED' || job.status === 'TIMED_OUT'">
+                  {{ t(jobStatus(job)) }}
+                </span>
+                @if (job.status === 'FAILED') {
+                  <span class="tw-muted">{{ t(jobError(job)) }}</span>
+                }
+                @if (jobActive(scan) && canReview()) {
+                  <button type="button" class="tw-btn tw-btn--sm" (click)="stopScan()">
+                    {{ t('scan.stop') }}
+                  </button>
+                }
+              </span>
+            }
             <span class="tw-field__help">
               {{ t('findings.importedAt', { date: date(scan.importedAt), tool: scan.tool }) }}.
               @if (scan.sourceFiles > 0) {

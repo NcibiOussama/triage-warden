@@ -121,3 +121,10 @@ td code {
   max-width: 20rem;
   margin-top: var(--tw-space-4);
 }
+
+.job {
+  display: flex;
+  align-items: center;
+  gap: var(--tw-space-2);
+  margin-top: var(--tw-space-2);
+}

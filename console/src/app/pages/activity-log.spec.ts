@@ -74,6 +74,24 @@ describe('ActivityLog', () => {
     expect(element.querySelector('.line--ERROR')).not.toBeNull();
   });
 
+  it('tells the story of a scan of the code', async () => {
+    fixture.detectChanges();
+    answer(0, [
+      event(1, 'scan.queued', { file: 'code.zip' }, 'INFO', null),
+      event(2, 'scan.started', { minutes: 10 }, 'INFO', null),
+      event(3, 'scan.tool', { tool: 'Opengrep', total: 3 }, 'INFO', null),
+      event(4, 'scan.failed', { reason: 'worker_lost' }, 'ERROR', null),
+    ]);
+    await fixture.whenStable();
+
+    expect(lines()).toEqual([
+      'Code code.zip received; waiting for a scan worker.',
+      'A scan worker started (limit: 10 minutes).',
+      'Opengrep: 3 findings.',
+      'Scan failed: The scan worker stopped answering.',
+    ]);
+  });
+
   it('shows text from outside as plain text, and unknown events safely', async () => {
     fixture.detectChanges();
     answer(0, [

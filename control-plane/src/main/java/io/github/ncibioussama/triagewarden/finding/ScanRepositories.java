@@ -28,3 +28,18 @@ interface FindingRepository extends JpaRepository<Finding, UUID> {
 	/** The most serious first, then by file and line, so the order is stable. */
 	Page<Finding> findByScanIdOrderBySeverityRankAscFilePathAscStartLineAscIdAsc(UUID scanId, Pageable pageable);
 }
+
+interface ScanJobRepository extends JpaRepository<ScanJob, UUID> {
+
+	/** The job of a report, only in the given organisation (a platform table: no row-level security). */
+	java.util.Optional<ScanJob> findByScanIdAndOrganisationId(UUID scanId, UUID organisationId);
+
+	List<ScanJob> findByScanIdInAndOrganisationId(java.util.Collection<UUID> scanIds, UUID organisationId);
+
+	long countByOrganisationIdAndStatus(UUID organisationId, ScanJob.Status status);
+
+	List<ScanJob> findByStatus(ScanJob.Status status);
+}
+
+interface ScanJobInputRepository extends JpaRepository<ScanJobInput, UUID> {
+}
