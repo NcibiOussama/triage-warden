@@ -446,6 +446,11 @@ export const fr: Record<MessageKey, string> = {
   'findings.error.not_sarif': "Ce fichier n'est ni un rapport SARIF ni un rapport ZAP en JSON.",
   'findings.web.param': 'Paramètre : {param}',
   'findings.web.details': 'Attaque et preuve',
+  'findings.both': 'SAST + DAST',
+  'findings.bothHelp':
+    "Trouvé dans le code et montré sur l'application en marche : la même faiblesse dans la même méthode. Affiché en premier.",
+  'findings.alsoAlert': "Montré par l'analyse dynamique {report} :",
+  'findings.alsoCode': 'Trouvé dans le code par {report} :',
   'findings.web.handler': 'Traité par',
   'findings.web.attack': 'Envoyé par le scanner',
   'findings.web.evidence': 'Vu dans la réponse',
@@ -600,6 +605,7 @@ export const fr: Record<MessageKey, string> = {
   'activity.unknown': 'Étape inconnue.',
   'activity.import.parsed': 'Rapport {file} lu : {total} résultats de {tool}.',
   'activity.import.source': "Code source : {kept} fichiers sur {wanted} trouvés dans l'archive et gardés.",
+  'activity.import.linked': "Comparé au rapport {other} : {links} résultats trouvés à la fois dans le code et sur l'application en marche.",
   'activity.import.routes':
     'Routes dans le code source : {routes} trouvées ; {linked} alertes DAST sur {alerts} pointent vers la méthode qui traite leur URL.',
   'activity.import.compared': 'Comparé au scan précédent : {new} nouveaux, {known} déjà connus, {gone} disparus.',

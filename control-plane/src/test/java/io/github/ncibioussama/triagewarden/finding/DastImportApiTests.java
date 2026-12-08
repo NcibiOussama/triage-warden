@@ -131,6 +131,50 @@ class DastImportApiTests {
 		assertThat(report.body()).contains("\"sourceFiles\":1");
 	}
 
+	@Test
+	void aCodeFindingAndAnAlertOnTheSameMethodAndWeaknessAreLinkedAndComeFirst() throws Exception {
+		TestSession owner = owner();
+		// A code scan: the SQL injection in the method, and a more serious finding elsewhere.
+		String sarif = """
+				{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Opengrep","rules":[
+				  {"id":"java.sqli","properties":{"tags":["CWE-89","OWASP-A05:2025-Injection"]}},
+				  {"id":"java.secret","properties":{"tags":["CWE-798"],"security-severity":"9.5"}}]}},"results":[
+				  {"ruleId":"java.sqli","level":"error","message":{"text":"SQL built from input"},
+				   "locations":[{"physicalLocation":{"artifactLocation":{"uri":"src/main/java/shop/ProductController.java"},
+				   "region":{"startLine":9}}}]},
+				  {"ruleId":"java.secret","level":"error","message":{"text":"Hard-coded password"},
+				   "locations":[{"physicalLocation":{"artifactLocation":{"uri":"src/main/java/shop/Config.java"},
+				   "region":{"startLine":3}}}]}]}]}""";
+		String codeScan = id(Uploads.upload(owner, "code.sarif", sarif, null).body());
+
+		HttpResponse<String> zap = Uploads.upload(owner, "zap.json", ZAP, zip(
+				"shop-main/src/main/java/shop/ProductController.java", """
+						package shop;
+
+						@RestController
+						@RequestMapping("/api/products")
+						class ProductController {
+
+							@GetMapping("/{id}")
+							Product one(@PathVariable Long id, @RequestParam String sort) {
+								return jdbc.query("select * from product where id = " + id + " order by " + sort);
+							}
+						}
+						"""));
+		String zapScan = id(zap.body());
+
+		// The ZAP alert names the code finding, and the other way round.
+		String alerts = get(owner, "/api/scans/" + zapScan + "/findings");
+		assertThat(alerts).contains("\"alsoFound\":[{", "\"scanName\":\"code.sarif\"", "\"ruleId\":\"java.sqli\"");
+		String code = get(owner, "/api/scans/" + codeScan + "/findings");
+		// Found by both: first, before the critical finding found only by the code scan.
+		assertThat(code.indexOf("\"ruleId\":\"java.sqli\"")).isLessThan(code.indexOf("\"ruleId\":\"java.secret\""));
+		assertThat(code).contains("\"scanName\":\"zap.json\"", "\"method\":\"GET\"",
+				"\"url\":\"https://shop.example.test/api/products/12?sort=name\"");
+		assertThat(get(owner, "/api/scans/" + zapScan + "/activity")).contains("import.linked", "\"links\":1",
+				"\"other\":\"code.sarif\"");
+	}
+
 	// ----- helpers
 
 	private static byte[] zip(String... namesAndContents) throws java.io.IOException {

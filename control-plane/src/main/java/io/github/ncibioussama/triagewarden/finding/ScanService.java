@@ -50,6 +50,16 @@ class ScanService implements Findings {
 
 	private ThemeCatalog themes;
 
+	private FindingLinker linker;
+
+	private FindingLinkRepository links;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void setLinks(FindingLinker linker, FindingLinkRepository links) {
+		this.linker = linker;
+		this.links = links;
+	}
+
 	@org.springframework.beans.factory.annotation.Autowired
 	void setThemes(ThemeCatalog themes) {
 		this.themes = themes;
@@ -238,6 +248,9 @@ class ScanService implements Findings {
 		sources.saveAll(files);
 		findings.flush();
 		tracker.announce(scan.getId(), earlier);
+		// Roadmap B8c: the same weakness found by a code scan and by ZAP.
+		linker.link(scan, rows)
+			.ifPresent((linked) -> activity.record(scan.getId(), null, Level.INFO, "import.linked", linked));
 		if (routeCounts != null) {
 			activity.record(scan.getId(), null, Level.INFO, "import.routes", routeCounts);
 		}
@@ -306,16 +319,48 @@ class ScanService implements Findings {
 			throw FindingException.invalid("item_unknown");
 		}
 		Page<Finding> result = item == null || item.isBlank()
-				? findings.findByScanIdOrderBySeverityRankAscFilePathAscStartLineAscIdAsc(scanId,
-						PageRequest.of(safePage, safeSize))
+				? findings.findPage(scanId, PageRequest.of(safePage, safeSize))
 				: findings.findByScanIdAndItem(scanId, "% " + item + " %", PageRequest.of(safePage, safeSize));
 		Set<String> withSource = new HashSet<>(sources.findPathsByScanId(scanId));
-		return new FindingPage(
-				result.getContent()
-					.stream()
-					.map((finding) -> FindingView.of(finding, withSource.contains(finding.getFilePath())))
-					.toList(),
-				result.getTotalElements(), safePage, safeSize);
+		Map<UUID, List<FindingView.Linked>> linked = linked(result.getContent());
+		return new FindingPage(result.getContent()
+			.stream()
+			.map((finding) -> FindingView.of(finding, withSource.contains(finding.getFilePath()),
+					linked.getOrDefault(finding.getId(), List.of())))
+			.toList(), result.getTotalElements(), safePage, safeSize);
+	}
+
+	/** For each finding of a page, the findings of the other kind it is linked with (roadmap B8c). */
+	private Map<UUID, List<FindingView.Linked>> linked(List<Finding> page) {
+		if (page.isEmpty()) {
+			return Map.of();
+		}
+		Set<UUID> ids = new HashSet<>(page.stream().map(Finding::getId).toList());
+		List<FindingLink> found = links.findTouching(ids);
+		if (found.isEmpty()) {
+			return Map.of();
+		}
+		Set<UUID> others = new HashSet<>();
+		found.forEach((link) -> {
+			others.add(link.getCodeFindingId());
+			others.add(link.getWebFindingId());
+		});
+		Map<UUID, Finding> byId = new java.util.HashMap<>();
+		findings.findAllById(others).forEach((finding) -> byId.put(finding.getId(), finding));
+		Map<UUID, String> scanNames = new java.util.HashMap<>();
+		scans.findAllById(byId.values().stream().map(Finding::getScanId).distinct().toList())
+			.forEach((scan) -> scanNames.put(scan.getId(), scan.getName()));
+		Map<UUID, List<FindingView.Linked>> result = new java.util.HashMap<>();
+		for (FindingLink link : found) {
+			for (UUID self : List.of(link.getCodeFindingId(), link.getWebFindingId())) {
+				Finding other = byId.get(link.other(self));
+				if (ids.contains(self) && other != null) {
+					result.computeIfAbsent(self, (key) -> new ArrayList<>())
+						.add(FindingView.Linked.of(other, scanNames.get(other.getScanId())));
+				}
+			}
+		}
+		return result;
 	}
 
 	/** The items of the report's list, with how many findings each has (roadmap B7). */
