@@ -332,6 +332,11 @@
                         @for (id of finding.themeItems ?? []; track id) {
                           <span class="tw-badge theme-item">{{ id }}</span>
                         }
+                        @if (finding.alsoFound?.length) {
+                          <span class="tw-badge tw-badge--brand both" [attr.title]="t('findings.bothHelp')">
+                            {{ t('findings.both') }}
+                          </span>
+                        }
                         @if (scan.newCount != null && !finding.seenBefore) {
                           <span class="tw-badge tw-badge--brand new" [attr.title]="t('findings.newHelp')">
                             {{ t('findings.new') }}
@@ -372,6 +377,18 @@
                           }
                         } @else {
                           <span class="tw-muted">{{ t('findings.noLocation') }}</span>
+                        }
+                        @for (other of finding.alsoFound ?? []; track other.id) {
+                          <!-- Roadmap B8c: the same weakness found by the other kind of scan. -->
+                          <span class="tw-muted small also-found">
+                            @if (other.url) {
+                              {{ t('findings.alsoAlert', { report: other.scanName ?? '' }) }}
+                              <code>{{ other.method }} {{ other.url }}</code>
+                            } @else {
+                              {{ t('findings.alsoCode', { report: other.scanName ?? '' }) }}
+                              <code>{{ other.ruleId }} · {{ other.filePath }}{{ other.startLine ? ':' + other.startLine : '' }}</code>
+                            }
+                          </span>
                         }
                       </td>
                       <td class="verdict">

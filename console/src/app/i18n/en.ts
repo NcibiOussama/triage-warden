@@ -445,6 +445,11 @@ export const en = {
   'findings.error.not_sarif': 'This file is not a SARIF report or a ZAP JSON report.',
   'findings.web.param': 'Parameter: {param}',
   'findings.web.details': 'Attack and evidence',
+  'findings.both': 'SAST + DAST',
+  'findings.bothHelp':
+    'Found in the code and shown on the running application: the same weakness on the same method. Listed first.',
+  'findings.alsoAlert': 'Shown by the dynamic scan {report}:',
+  'findings.alsoCode': 'Found in the code by {report}:',
   'findings.web.handler': 'Handled by',
   'findings.web.attack': 'Sent by the scanner',
   'findings.web.evidence': 'Seen in the answer',
@@ -595,6 +600,7 @@ export const en = {
   'activity.unknown': 'Unknown step.',
   'activity.import.parsed': 'Report {file} read: {total} findings from {tool}.',
   'activity.import.source': 'Source code: {kept} of {wanted} files found in the archive and kept.',
+  'activity.import.linked': 'Compared with the report {other}: {links} findings found both in the code and on the running application.',
   'activity.import.routes':
     'Routes in the source code: {routes} found; {linked} of {alerts} DAST alerts point to the method that handles their URL.',
   'activity.import.compared': 'Compared with the previous scan: {new} new, {known} already known, {gone} gone.',

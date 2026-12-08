@@ -41,14 +41,35 @@ record JobView(ScanJob.Status status, String error, Instant createdAt, Instant s
  * @param seenBefore whether the same weakness was found in an earlier scan of the project
  * @param themeItems the items of the report's list it belongs to (roadmap B7), such as ["A05"]
  */
+/**
+ * @param alsoFound the findings of the other kind on the same method and
+ * weakness (roadmap B8c): the alerts of a code finding, or the code findings
+ * of an alert
+ */
 record FindingView(UUID id, String ruleId, String message, Severity severity, String filePath, Integer startLine,
 		Integer endLine, String snippet, boolean hasSource, boolean seenBefore, List<String> themeItems,
-		Findings.WebRequest web) {
+		Findings.WebRequest web, List<Linked> alsoFound) {
 
 	static FindingView of(Finding finding, boolean hasSource) {
+		return of(finding, hasSource, List.of());
+	}
+
+	static FindingView of(Finding finding, boolean hasSource, List<Linked> alsoFound) {
 		return new FindingView(finding.getId(), finding.getRuleId(), finding.getMessage(), finding.getSeverity(),
 				finding.getFilePath(), finding.getStartLine(), finding.getEndLine(), finding.getSnippet(), hasSource,
-				finding.isSeenBefore(), finding.getThemeItems(), finding.getWeb());
+				finding.isSeenBefore(), finding.getThemeItems(), finding.getWeb(), alsoFound);
+	}
+
+	/** A linked finding, as much as the list needs to name it. */
+	record Linked(UUID id, UUID scanId, String scanName, String ruleId, String filePath, Integer startLine,
+			String method, String url) {
+
+		static Linked of(Finding finding, String scanName) {
+			Findings.WebRequest web = finding.getWeb();
+			return new Linked(finding.getId(), finding.getScanId(), scanName, finding.getRuleId(),
+					finding.getFilePath(), finding.getStartLine(), web == null ? null : web.method(),
+					web == null ? null : web.url());
+		}
 	}
 }
 

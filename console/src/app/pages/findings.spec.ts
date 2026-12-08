@@ -789,6 +789,37 @@ describe('FindingsPage', () => {
     expect(element.textContent).not.toContain('No location');
   });
 
+  it('marks a finding also shown by the dynamic scan and names the alert', async () => {
+    const linked = {
+      ...FINDINGS,
+      items: [
+        {
+          ...FINDINGS.items[0],
+          alsoFound: [
+            {
+              id: 'z',
+              scanName: 'zap.json',
+              ruleId: 'zap.40018',
+              filePath: 'shop/src/UserRepository.java',
+              startLine: 80,
+              method: 'GET',
+              url: 'https://shop.example.test/users?name=x',
+            },
+          ],
+        },
+        FINDINGS.items[1],
+      ],
+    };
+    await loaded([SCAN], linked);
+
+    const badges = [...element.querySelectorAll('.both')];
+    expect(badges.length).toBe(1);
+    expect(badges[0].textContent).toContain('SAST + DAST');
+    expect(element.querySelector('.also-found')!.textContent).toContain(
+      'Shown by the dynamic scan zap.json: GET https://shop.example.test/users?name=x',
+    );
+  });
+
   it('shows the method that handles the URL of a ZAP alert when it was found', async () => {
     const zap = {
       ...FINDINGS,

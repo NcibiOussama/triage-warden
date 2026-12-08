@@ -101,6 +101,19 @@ interface Finding {
   themeItems?: string[];
   /** The request of a dynamic scan such as ZAP (roadmap B8); text from the report. */
   web?: WebRequest | null;
+  /** The findings of the other kind on the same method and weakness (roadmap B8c). */
+  alsoFound?: LinkedFinding[];
+}
+
+/** A code finding linked with a DAST alert, or the other way round. Text from the reports. */
+interface LinkedFinding {
+  id: string;
+  scanName: string | null;
+  ruleId: string;
+  filePath: string | null;
+  startLine: number | null;
+  method: string | null;
+  url: string | null;
 }
 
 interface WebRequest {

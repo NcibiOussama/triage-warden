@@ -184,8 +184,13 @@ td code {
 }
 
 .web-param,
-.web-handler {
+.web-handler,
+.also-found {
   display: block;
+}
+
+.also-found code {
+  overflow-wrap: anywhere;
 }
 
 .web-details summary {
