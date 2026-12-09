@@ -78,8 +78,11 @@ That host may then also use `http://`, though HTTPS is still better.
   `192.168.x`, `169.254.x` (cloud metadata) and so on. This is checked again
   before **every** call, and GitLab's redirects are never followed, so the
   token cannot be sent somewhere else.
-- **Limits:** a download stops past 50 MB; the scan worker then unpacks it
-  with the B2 checks (paths, links, sizes). GitLab's top folder
+- **Limits:** the zip is read while it downloads and never kept whole.
+  Images, documents, fonts, media, archives and binaries are left out (no
+  scanner reads them); the download stops past 1 GB and the code kept past
+  300 MB or 20,000 files. The scan worker then unpacks it with the B2 checks
+  (paths, links, sizes). GitLab's top folder
   (`project-branch-commit/`) is dropped so paths stay the same from one scan
   to the next (B5).
 - **Revoked or expired token:** its projects disappear from the list and a

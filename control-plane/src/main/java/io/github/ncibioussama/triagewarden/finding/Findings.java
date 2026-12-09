@@ -29,10 +29,12 @@ public interface Findings {
 	 * @param name the name of the report, such as "owner/repo@main"
 	 * @param zip the code as a zip
 	 * @param theme what to look for (roadmap B7), see {@link ThemeCatalog}; null: everything
+	 * @param skipped files left out of the zip because no scanner reads them
+	 *        (images, documents...); said in the activity log when not 0
 	 * @return the id of the new report
 	 * @throws IllegalStateException with the refusal code when the scan is refused
 	 */
-	UUID scanCode(UUID projectId, String name, byte[] zip, String theme);
+	UUID scanCode(UUID projectId, String name, byte[] zip, String theme, int skipped);
 
 	/** Whether the report exists in the current organisation. */
 	boolean reportExists(UUID scanId);

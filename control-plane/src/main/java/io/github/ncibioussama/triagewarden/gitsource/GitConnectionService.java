@@ -41,9 +41,6 @@ import io.github.ncibioussama.triagewarden.organisation.OrganisationCipher;
 @Service
 class GitConnectionService {
 
-	/** The largest repository zip we fetch; the same limit as an uploaded zip. */
-	static final long MAX_ZIP_BYTES = 50L * 1024 * 1024;
-
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private final GitHubApp github;
@@ -231,32 +228,33 @@ class GitConnectionService {
 		Connection connection = connection(connectionId);
 		String name;
 		String wanted;
-		byte[] archive;
+		RepositoryArchive.Code code;
 		if (connection.provider().equals("GITLAB")) {
 			String token = token(connection);
 			GitLabClient.Project project = gitlab.project(connection.baseUrl(), token, fullName);
 			wanted = ref == null || ref.isBlank() ? project.defaultBranch() : ref.strip();
 			name = project.fullName();
-			archive = gitlab.archive(connection.baseUrl(), token, project.id(), wanted, MAX_ZIP_BYTES);
+			code = gitlab.archive(connection.baseUrl(), token, project.id(), wanted);
 		}
 		else {
 			GitHubApp.Repository repository = github.repository(connection.installationId(), fullName);
 			wanted = ref == null || ref.isBlank() ? repository.defaultBranch() : ref.strip();
 			name = repository.fullName();
-			archive = github.zipball(connection.installationId(), repository.fullName(), wanted, MAX_ZIP_BYTES);
+			code = github.zipball(connection.installationId(), repository.fullName(), wanted);
 		}
-		byte[] zip = RepositoryArchive.withoutTopFolder(archive);
-		if (zip.length < 4 || zip[0] != 'P' || zip[1] != 'K' || zip[2] != 3 || zip[3] != 4) {
+		byte[] zip = code.zip();
+		if (code.files() == 0) {
 			throw new GitException(HttpStatus.BAD_REQUEST, "repository_empty");
 		}
 		UUID scanId;
 		try {
-			scanId = findings.scanCode(projectId, name + "@" + wanted, zip, theme);
+			scanId = findings.scanCode(projectId, name + "@" + wanted, zip, theme, code.skipped());
 		}
 		catch (IllegalStateException ex) {
 			throw new GitException(statusOf(ex.getMessage()), ex.getMessage());
 		}
-		audit.record("git.scan", name, Map.of("ref", wanted, "bytes", zip.length, "provider", connection.provider()));
+		audit.record("git.scan", name, Map.of("ref", wanted, "bytes", zip.length, "provider", connection.provider(),
+				"files", code.files(), "skipped", code.skipped()));
 		return scanId;
 	}
 

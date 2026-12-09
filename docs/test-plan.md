@@ -231,6 +231,7 @@ Needs a GitLab account and a token: follow [gitlab.md](gitlab.md).
 | 4f.4 | Findings → **Scan a repository**: pick a project marked "(GitLab)", branch empty, **Scan the repository**. | A report "group/project@main" appears: Queued, Scanning, Scanned. No "project-main-commit/" folder in paths. |
 | 4f.5 | Revoke the token on GitLab, then open the repository list. | The GitLab projects are gone from the list; a scan says "GitLab refused this token". |
 | 4f.6 | Connect again with a new token for the same account. | The same row, with the new end date. |
+| 4f.7 | Scan a repository with many images or documents (more than 50 MB in all), such as a monorepo with an `img/` or `docs/` folder. | It is scanned; the activity log says "n files no scanner reads (images, documents, fonts, binaries) were left out." |
 ### 2.4g Theme scans (B7a)
 
 | # | Step | Expected |

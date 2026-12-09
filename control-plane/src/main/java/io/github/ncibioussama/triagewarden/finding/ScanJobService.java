@@ -136,6 +136,11 @@ class ScanJobService {
 
 	/** @param theme what to look for (roadmap B7); null: everything */
 	ScanView enqueue(UUID projectId, String fileName, byte[] zip, String theme) {
+		return enqueue(projectId, fileName, zip, theme, 0);
+	}
+
+	/** @param skipped files left out because no scanner reads them (code from a Git host) */
+	ScanView enqueue(UUID projectId, String fileName, byte[] zip, String theme, int skipped) {
 		if (!enabled()) {
 			throw new FindingException(HttpStatus.SERVICE_UNAVAILABLE, "scanning_disabled");
 		}
@@ -153,6 +158,9 @@ class ScanJobService {
 			ScanJob job = jobs.save(new ScanJob(UUID.randomUUID(), organisation, scan.getId(), Instant.now()));
 			inputs.save(new ScanJobInput(job.getId(), cipher.encryptBytes(zip)));
 			activity.record(scan.getId(), null, Level.INFO, "scan.queued", Map.of("file", scan.getName()));
+			if (skipped > 0) {
+				activity.record(scan.getId(), null, Level.INFO, "scan.skipped", Map.of("files", skipped));
+			}
 			audit.record("scan.queued", scan.getName(), Map.of("bytes", zip.length));
 			return ScanView.of(scan, job);
 		});

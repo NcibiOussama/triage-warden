@@ -184,9 +184,9 @@ class GitHubApp {
 	/**
 	 * The code of a repository at a branch, tag or commit, as a zip. GitHub
 	 * answers with a redirect to its download host, followed only if it is one
-	 * we expect. The download stops past maxBytes.
+	 * we expect. Read as it downloads (see RepositoryArchive).
 	 */
-	byte[] zipball(long installationId, String fullName, String ref, long maxBytes) {
+	RepositoryArchive.Code zipball(long installationId, String fullName, String ref) {
 		requireName(fullName);
 		if (!REF.matcher(ref).matches() || ref.contains("..")) {
 			throw new GitException(HttpStatus.BAD_REQUEST, "ref_invalid");
@@ -214,16 +214,7 @@ class GitHubApp {
 				if (response.statusCode() != 200) {
 					throw new GitException(HttpStatus.BAD_GATEWAY, "github_unreachable");
 				}
-				ByteArrayOutputStream out = new ByteArrayOutputStream();
-				byte[] buffer = new byte[64 * 1024];
-				int read;
-				while ((read = in.read(buffer)) != -1) {
-					out.write(buffer, 0, read);
-					if (out.size() > maxBytes) {
-						throw new GitException(HttpStatus.CONTENT_TOO_LARGE, "repository_too_large");
-					}
-				}
-				return out.toByteArray();
+				return RepositoryArchive.codeOnly(in);
 			}
 		}
 		catch (IOException ex) {
