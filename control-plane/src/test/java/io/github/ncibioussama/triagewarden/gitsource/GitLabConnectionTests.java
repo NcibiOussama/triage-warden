@@ -98,7 +98,11 @@ class GitLabConnectionTests {
 		assertThat(get(owner, "/api/scans").body()).contains("\"name\":\"veridocs/backend/api@main\"",
 				"\"status\":\"QUEUED\"");
 		// GitLab's "project-ref-commit/" folder is dropped, so paths stay the same from scan to scan.
+		// The image is left out: no scanner reads it, and it would count against the limits.
 		assertThat(workerInput()).containsExactlyInAnyOrder("src/App.java", "README.md");
+		String scanId = scan.body().replaceAll(".*\"id\":\"([0-9a-f-]{36})\".*", "$1");
+		assertThat(get(owner, "/api/scans/" + scanId + "/activity").body()).contains("scan.skipped",
+				"\"files\":1");
 		assertThat(get(owner, "/api/organisation/audit").body()).contains("git.connected", "git.scan");
 		assertThat(GITLAB.unexpectedAuth).isFalse();
 	}
@@ -356,6 +360,10 @@ class GitLabConnectionTests {
 				zip.closeEntry();
 				zip.putNextEntry(new ZipEntry("api-main-9f8e7d6c/README.md"));
 				zip.write("# api".getBytes(StandardCharsets.UTF_8));
+				zip.closeEntry();
+				// Never read by a scanner: left out, and said in the activity log.
+				zip.putNextEntry(new ZipEntry("api-main-9f8e7d6c/img/logo.png"));
+				zip.write(new byte[] { (byte) 0x89, 'P', 'N', 'G' });
 				zip.closeEntry();
 			}
 			return bytes.toByteArray();

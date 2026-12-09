@@ -438,9 +438,9 @@ class ScanService implements Findings {
 	}
 
 	@Override
-	public UUID scanCode(UUID projectId, String name, byte[] zip, String theme) {
+	public UUID scanCode(UUID projectId, String name, byte[] zip, String theme, int skipped) {
 		try {
-			return scanJobs.enqueue(projectId, name, zip, theme).id();
+			return scanJobs.enqueue(projectId, name, zip, theme, skipped).id();
 		}
 		catch (FindingException ex) {
 			throw new IllegalStateException(ex.code(), ex);

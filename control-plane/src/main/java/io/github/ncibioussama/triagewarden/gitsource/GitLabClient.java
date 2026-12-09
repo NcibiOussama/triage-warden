@@ -186,8 +186,8 @@ class GitLabClient {
 		return project(parse(response));
 	}
 
-	/** The code of a project at a branch, tag or commit, as a zip. The download stops past maxBytes. */
-	byte[] archive(String baseUrl, String token, long projectId, String ref, long maxBytes) {
+	/** The code of a project at a branch, tag or commit, read as it downloads (see RepositoryArchive). */
+	RepositoryArchive.Code archive(String baseUrl, String token, long projectId, String ref) {
 		if (!GitHubApp.REF.matcher(ref).matches() || ref.contains("..")) {
 			throw invalid("ref_invalid");
 		}
@@ -203,7 +203,7 @@ class GitLabClient {
 				if (response.statusCode() != 200) {
 					throw new GitException(HttpStatus.BAD_GATEWAY, "gitlab_unreachable");
 				}
-				return readAtMost(in, maxBytes, "repository_too_large");
+				return RepositoryArchive.codeOnly(in);
 			}
 		}
 		catch (IOException ex) {
