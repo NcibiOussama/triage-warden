@@ -7,7 +7,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM alpine:3.24
+FROM alpine:3.25
 # nginx comes from Alpine's own packages, which get security fixes quickly.
 # The versions are not pinned on purpose: each build takes the latest fixes.
 # hadolint ignore=DL3017,DL3018
