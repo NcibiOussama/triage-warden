@@ -1,0 +1,60 @@
+Triage Warden
+Copyright (c) 2026 The Triage Warden contributors
+
+Triage Warden is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License, version 3 only
+(AGPL-3.0-only), as published by the Free Software Foundation. See LICENSE.
+
+One exception: the Opengrep rules written for this project, in
+scan-worker/rules/, are under the MIT License, as written at the top of each
+rule file, so anyone can reuse them in their own scanner.
+
+-------------------------------------------------------------------------
+Third-party software shipped inside the container images
+-------------------------------------------------------------------------
+
+The images built from this repository contain the software below. Each keeps
+its own licence. The versions are pinned in the Dockerfiles and the files
+are checked against their SHA-256 when an image is built.
+
+scan-worker image
+  Opengrep 2.1.0
+    LGPL-2.1. Used as an unchanged program, run as a separate process.
+    Source: https://github.com/opengrep/opengrep
+  GitLab SAST rules 2.10.2, only the folders under the MIT License
+    MIT. Source: https://gitlab.com/gitlab-org/security-products/sast-rules
+  Trivy 0.77.0
+    Apache-2.0. Source: https://github.com/aquasecurity/trivy
+  Trivy vulnerability database (downloaded when the image is built)
+    Data from public advisory sources, each under its own terms.
+    Source: https://github.com/aquasecurity/trivy-db
+
+console image
+  IBM Plex Sans and JetBrains Mono fonts (through Fontsource)
+    SIL Open Font License 1.1
+  Angular and the other npm packages listed in console/package-lock.json,
+  each under its own licence (mostly MIT, ISC, Apache-2.0, BSD, MPL-2.0).
+
+control-plane image
+  Spring Boot, Spring Modulith and the other Maven dependencies listed in
+  control-plane/pom.xml, each under its own licence (mostly Apache-2.0).
+
+agent-runtime image
+  FastAPI and the other Python packages listed in
+  agent-runtime/requirements.txt, each under its own licence.
+
+Images used as they are (not built here)
+  Keycloak (quay.io/keycloak/keycloak), Apache-2.0
+  PostgreSQL (postgres), PostgreSQL License
+
+The software bill of materials (SBOM) made by the pipeline lists every
+package with its licence.
+
+-------------------------------------------------------------------------
+Not included
+-------------------------------------------------------------------------
+
+OWASP Benchmark (GPL-2.0) is used to measure the AI, but it is never stored
+in this repository nor in any image. evals/ downloads it on your machine.
+Semgrep's own rules are not used: their licence forbids offering them as a
+hosted service.

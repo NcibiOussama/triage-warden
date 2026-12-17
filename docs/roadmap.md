@@ -3,14 +3,14 @@
 Triage Warden as a product: a hosted service that tells security teams which
 scanner alerts are real, explains why, and proposes the fix.
 
-Updated on 2026-12-02.
+Updated on 2026-12-18.
 
 ## Decisions
 
 | Topic | Decision |
 |---|---|
-| Source code | Closed. The repository stays private. |
-| Delivery | Hosted by us (SaaS). No installed version for now. |
+| Source code | Open source, AGPL-3.0-only (since 2026-12-18). The repository becomes public after phase O. |
+| Delivery | Hosted by us (SaaS) is the business. Anyone may also host it themselves under the AGPL. |
 | Clients | International companies. The company may be registered in France. |
 | AI tokens | We provide Claude through our Anthropic account. Clients pay what they use plus a fee, inside a monthly subscription. Anthropic is named in the contract for clients who use our tokens. |
 | Own keys | Clients can also bring their own keys, more than one, for any supported provider. |
@@ -33,7 +33,7 @@ Updated on 2026-12-02.
 
 ## The plan
 
-Seven phases. Phase A comes first because every later feature stores data
+Eight phases. Phase A comes first because every later feature stores data
 that belongs to a client. Phase Q, testing and securing our own platform, runs
 next to it from the start: a security product must be secure itself. The other
 phases can partly overlap.
@@ -168,6 +168,19 @@ fee. This is a business decision, see "Decisions still open".
 | F5 | A penetration test by an outside company before the first paying client. |
 | F6 | Public website: product page, pricing, documentation, sign-up. |
 
+### Phase O: open source (AGPL-3.0)
+
+Decided on 2026-12-18. One pull request per step; the owner makes the
+repository public only after O1 to O4.
+
+| # | Item |
+|---|---|
+| O1 | Licence: AGPL-3.0-only in `LICENSE` and in the package files, `NOTICE` with the third-party licences, README and decisions updated. **Done.** |
+| O2 | Private content: decide what to do with business notes in the docs (prices, company, Anthropic account, other projects' names) and with their Git history (keep it or publish a fresh one). Keep a few prompt-injection trick cases private, so the measure stays honest. |
+| O3 | Community files: DCO or CLA in `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and pull request templates, `CODEOWNERS`, private vulnerability reporting in `SECURITY.md`. |
+| O4 | GitHub settings for a public repository: rulesets on `main`, secret scanning with push protection, code scanning, private vulnerability reporting (see `docs/repository-settings.md`). Then the owner makes the repository public. |
+| O5 | Self-hosting: platform parts (platform admin, platform Claude, billing, benchmark organisation) optional and set by configuration; a production install guide (TLS, Keycloak, backups, master key); releases with versions, a changelog and signed images. |
+
 ## Order in practice
 
 1. **Phase A** in full, with **Q2 to Q4** (real PostgreSQL, contracts,
@@ -190,6 +203,11 @@ soon as there is something to test, and grow with each phase.
 ## Decisions still open
 
 These are yours, and some need an accountant or a lawyer.
+
+- **Outside contributions:** DCO (simple) or CLA (keeps the right to sell a
+  commercial licence next to the AGPL). Before the first outside pull request.
+- **Open core or all open:** whether billing and plans (Phase C) are public too.
+- **Name:** check that "Triage Warden" is not a registered trademark.
 
 - **Prices:** the monthly amount, the tokens included, the fee on tokens, the
   trial length and token allowance.
