@@ -157,4 +157,12 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE)
+Triage Warden is free software under the
+[GNU Affero General Public License v3.0 only](LICENSE) (AGPL-3.0-only).
+You may use, change and share it. If you change it and let people use it
+over a network (for example as a hosted service), you must give those
+people the source code of your changed version, under the same licence.
+
+The Opengrep rules in `scan-worker/rules/` are under the MIT License, so
+they can be reused in any scanner. Third-party software in the images keeps
+its own licence: see [NOTICE](NOTICE).
